@@ -411,9 +411,42 @@
       background: var(--accent-soft);
     }
 
-    /* Keep Logos RefTagger tooltips cleanly layered */
-    .rtTooltip {
+    /* Keep Logos RefTagger tooltips cleanly layered & scaled to reading size */
+    .rtTooltip,
+    div[id^="rtTooltip"] {
       z-index: 160 !important;
+      width: auto !important;
+      min-width: 280px !important;
+      max-width: min(480px, 90vw) !important;
+      font-family: var(--font-body) !important;
+      font-size: calc(var(--font-size) * 0.84) !important;
+      line-height: 1.5 !important;
+    }
+
+    .rtTooltip .rtTooltipHeader,
+    .rtTooltipHeader {
+      font-family: var(--font-sans) !important;
+      font-size: calc(var(--font-size) * 0.88) !important;
+      line-height: 1.3 !important;
+      padding: 8px 12px !important;
+    }
+
+    .rtTooltip .rtTooltipBody,
+    .rtTooltip .rtTooltipBody p,
+    .rtTooltip .rtBibleText,
+    .rtTooltipBody {
+      font-size: calc(var(--font-size) * 0.84) !important;
+      line-height: 1.5 !important;
+    }
+
+    .rtTooltip .rtTooltipBody {
+      padding: 10px 12px !important;
+    }
+
+    .rtTooltip .rtTooltipFooter,
+    .rtTooltipFooter {
+      font-family: var(--font-sans) !important;
+      font-size: calc(var(--font-size) * 0.72) !important;
     }
 
     .segmented {
@@ -1934,7 +1967,11 @@
             noSearchTagNames: ["H1", "H2", "H3", "PRE"],
             noSearchClassNames: ["scripture-ref"],
             convertHyperlinks: false,
-            tagChapters: false
+            tagChapters: false,
+            customStyle: {
+              heading: { fontSize: Math.round(prefs.fontSize * 0.88) + "px" },
+              body: { fontSize: Math.round(prefs.fontSize * 0.84) + "px" }
+            }
           }
         };
 
