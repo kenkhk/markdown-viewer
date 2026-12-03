@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-font="sans" data-spacing="comfortable" data-width="medium">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#fcfcfa" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Markdown Viewer</title>
+  <style>
+    /* ==========================================================================
+       1. TUNABLE DESIGN TOKENS
+       Edit these CSS custom properties to fine-tune typography, spacing, and
+       theme colors for podium / tablet reading.
+       ========================================================================== */
+    :root {
+      /* Dynamic reading controls (updated by toolbar & saved in localStorage) */
+      --font-size: 20px;
+      --line-height: 1.65;
+      --content-width: 760px;
+
+      /* Font stacks */
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, Cambria, "Times New Roman", Times, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --font-body: var(--font-sans);
+
+      /* Layout geometry */
+      --toolbar-height: 56px;
+      --toc-width: 300px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+
+      /* Light theme (default — high-contrast glare-free warm white) */
+      --bg: #fcfcfa;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f3f2ee;
+      --text: #1c1d21;
+      --text-muted: #5a5e6b;
+      --border: #e3e1da;
+      --shadow: 0 8px 24px rgba(20, 24, 31, 0.10);
+      --accent: #2b5b84;
+      --accent-soft: #eaf1f8;
+      --accent-text: #ffffff;
+
+      /* Bible-study callout tokens (Light) */
+      --scripture-bg: #f1f6fb;
+      --scripture-border: #2b5b84;
+      --scripture-badge-bg: #2b5b84;
+      --scripture-badge-text: #ffffff;
+      --scripture-text: #1e2d3d;
+
+      --discussion-bg: #fdf8ec;
+      --discussion-border: #c58b2b;
+      --discussion-heading: #8a5a0d;
+
+      --buffer-border: #7c6f9f;
+      --buffer-badge-bg: #f1eef7;
+      --buffer-badge-text: #55467a;
+    }
+
+    /* Sepia theme — warm low-glare paper tone */
+    [data-theme="sepia"] {
+      --bg: #f6efe2;
+      --bg-elevated: #fbf6ec;
+      --bg-subtle: #ece2cf;
+      --text: #2e261d;
+      --text-muted: #6c5d4b;
+      --border: #dfd3bd;
+      --shadow: 0 8px 24px rgba(46, 38, 29, 0.12);
+      --accent: #7a4b2a;
+      --accent-soft: #efe3d2;
+      --accent-text: #fbf6ec;
+
+      --scripture-bg: #efe7d6;
+      --scripture-border: #7a4b2a;
+      --scripture-badge-bg: #7a4b2a;
+      --scripture-badge-text: #fbf6ec;
+      --scripture-text: #35271c;
+
+      --discussion-bg: #f5e9ce;
+      --discussion-border: #b4781f;
+      --discussion-heading: #7a4e0e;
+
+      --buffer-border: #7c6788;
+      --buffer-badge-bg: #ebe2ec;
+      --buffer-badge-text: #554261;
+    }
+
+    /* Dark theme — dim room / podium friendly */
+    [data-theme="dark"] {
+      --bg: #15171b;
+      --bg-elevated: #1e2128;
+      --bg-subtle: #252932;
+      --text: #e8e9ed;
+      --text-muted: #9da3b4;
+      --border: #303542;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      --accent: #6ea8dc;
+      --accent-soft: #1f2e3d;
+      --accent-text: #11161d;
+
+      --scripture-bg: #1a2430;
+      --scripture-border: #6ea8dc;
+      --scripture-badge-bg: #6ea8dc;
+      --scripture-badge-text: #11161d;
+      --scripture-text: #dbe6f2;
+
+      --discussion-bg: #262116;
+      --discussion-border: #d9a043;
+      --discussion-heading: #ecc06c;
+
+      --buffer-border: #9f8ec9;
+      --buffer-badge-bg: #262233;
+      --buffer-badge-text: #c9bce8;
+    }
+
+    /* Font family & spacing / width presets */
+    [data-font="serif"] { --font-body: var(--font-serif); }
+    [data-font="sans"]  { --font-body: var(--font-sans); }
+
+    [data-spacing="compact"]     { --line-height: 1.45; }
+    [data-spacing="comfortable"] { --line-height: 1.65; }
+    [data-spacing="relaxed"]     { --line-height: 1.85; }
+
+    [data-width="narrow"] { --content-width: 640px; }
+    [data-width="medium"] { --content-width: 780px; }
+    [data-width="wide"]   { --content-width: 980px; }
+    [data-width="full"]   { --content-width: 100%; }
+
+    /* ==========================================================================
+       2. BASE RESET & LAYOUT SHELL
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: var(--line-height);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 120;
+      transition: width 0.08s linear;
+      pointer-events: none;
+    }
+
+    /* Invisible top tap strip to reveal hidden toolbar on touchscreens */
+    #toolbar-reveal-zone {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      z-index: 95;
+      display: none;
+      cursor: pointer;
+    }
+    body.toolbar-hidden #toolbar-reveal-zone {
+      display: block;
+    }
+
+    /* ==========================================================================
+       3. TOP TOOLBAR (AUTO-HIDING)
+       ========================================================================== */
+    #toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--toolbar-height);
+      padding: 0 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 100;
+      transform: translateY(0);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+      font-family: var(--font-sans);
+    }
+
+    body.toolbar-hidden #toolbar {
+      transform: translateY(-105%);
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    #doc-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 34vw;
+      padding: 0 4px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .icon-btn.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 0 14px;
+    }
+
+    .icon-btn.primary:hover {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .font-size-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .font-size-group .icon-btn {
+      min-width: 40px;
+      height: 40px;
+      padding: 0 8px;
+      font-size: 14px;
+    }
+
+    #font-size-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 40px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .btn-label {
+      display: inline;
+    }
+
+    @media (max-width: 680px) {
+      .btn-label { display: none; }
+      #doc-title { max-width: 24vw; font-size: 14px; }
+      #font-size-label { display: none; }
+    }
+
+    /* ==========================================================================
+       4. DISPLAY SETTINGS POPOVER
+       ========================================================================== */
+    #settings-popover {
+      position: fixed;
+      top: calc(var(--toolbar-height) + 8px);
+      right: 12px;
+      width: 300px;
+      max-width: calc(100vw - 24px);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      z-index: 115;
+      display: none;
+      font-family: var(--font-sans);
+    }
+
+    #settings-popover.open {
+      display: block;
+    }
+
+    .setting-row {
+      margin-bottom: 14px;
+    }
+
+    .setting-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+    }
+
+    .segmented button {
+      height: 36px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .segmented button.active {
+      background: var(--bg-elevated);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .popover-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .text-link-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 4px;
+    }
+
+    .text-link-btn:hover {
+      color: var(--accent);
+    }
+
+    /* ==========================================================================
+       5. COLLAPSIBLE TABLE OF CONTENTS DRAWER
+       ========================================================================== */
+    #toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 105;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #toc-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #toc-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--toc-width);
+      max-width: 85vw;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      z-index: 110;
+      transform: translateX(-105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      font-family: var(--font-sans);
+    }
+
+    #toc-drawer.open {
+      transform: translateX(0);
+    }
+
+    .toc-header {
+      height: var(--toolbar-height);
+      padding: 0 14px 0 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .toc-header h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    #toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 12px 10px 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    #toc-list li {
+      margin: 2px 0;
+    }
+
+    #toc-list a {
+      display: block;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 14px;
+      line-height: 1.35;
+      border-left: 3px solid transparent;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    #toc-list a:hover {
+      background: var(--bg-subtle);
+    }
+
+    #toc-list a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    #toc-list .toc-h1 a { font-weight: 700; }
+    #toc-list .toc-h2 a { padding-left: 20px; }
+    #toc-list .toc-h3 a { padding-left: 34px; font-size: 13.5px; color: var(--text-muted); }
+    #toc-list .toc-h3 a.active { color: var(--accent); }
+
+    .toc-empty {
+      padding: 20px 14px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       6. LANDING / EMPTY STATE & DRAG-DROP OVERLAY
+       ========================================================================== */
+    #main-container {
+      padding: calc(var(--toolbar-height) + 28px) clamp(18px, 4vw, 44px) 100px;
+      max-width: calc(var(--content-width) + 88px);
+      margin: 0 auto;
+    }
+
+    #landing {
+      max-width: 560px;
+      margin: 8vh auto 0;
+      padding: 36px 28px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      text-align: center;
+      font-family: var(--font-sans);
+    }
+
+    #landing h1 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      color: var(--text);
+    }
+
+    #landing p {
+      margin: 0 0 24px;
+      font-size: 15.5px;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .landing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 22px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    .cta-btn.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .cta-btn:hover { filter: brightness(1.05); }
+    .cta-btn:active { transform: scale(0.98); }
+
+    .landing-hint {
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    #drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(43, 91, 132, 0.14);
+      backdrop-filter: blur(2px);
+      border: 3px dashed var(--accent);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    #drop-overlay.active { display: flex; }
+
+    /* Toast feedback */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text);
+      color: var(--bg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 180;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 0.94;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       7. MARKDOWN CONTENT TYPOGRAPHY (PODIUM-TUNED)
+       All font sizes use `em` relative to `--font-size` so A-/A+ scales cleanly.
+       ========================================================================== */
+    #content {
+      display: none;
+      font-size: var(--font-size);
+      line-height: var(--line-height);
+      color: var(--text);
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    #content.visible {
+      display: block;
+    }
+
+    #content > :first-child {
+      margin-top: 0;
+    }
+
+    #content h1, #content h2, #content h3, #content h4, #content h5, #content h6 {
+      font-family: var(--font-sans);
+      color: var(--text);
+      line-height: 1.28;
+      font-weight: 700;
+      scroll-margin-top: calc(var(--toolbar-height) + 20px);
+    }
+
+    #content h1 {
+      font-size: 1.75em;
+      margin: 0 0 0.7em;
+      padding-bottom: 0.35em;
+      border-bottom: 2px solid var(--border);
+      letter-spacing: -0.015em;
+    }
+
+    #content h2 {
+      font-size: 1.38em;
+      margin: 1.65em 0 0.55em;
+      padding-bottom: 0.2em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #content h3 {
+      font-size: 1.15em;
+      margin: 1.35em 0 0.45em;
+      color: var(--accent);
+    }
+
+    #content h4 {
+      font-size: 1.02em;
+      margin: 1.1em 0 0.35em;
+    }
+
+    #content p {
+      margin: 0 0 0.95em;
+    }
+
+    #content strong {
+      font-weight: 700;
+    }
+
+    #content em {
+      font-style: italic;
+    }
+
+    #content a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    #content hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.8em 0;
+    }
+
+    /* Lists — tuned for scannable 2-level bulleted teaching notes */
+    #content ul, #content ol {
+      margin: 0 0 1em;
+      padding-left: 1.45em;
+    }
+
+    #content li {
+      margin-bottom: 0.42em;
+    }
+
+    #content li > ul, #content li > ol {
+      margin-top: 0.28em;
+      margin-bottom: 0.35em;
+    }
+
+    #content li > ul li {
+      margin-bottom: 0.22em;
+    }
+
+    #content input[type="checkbox"] {
+      width: 0.95em;
+      height: 0.95em;
+      margin-right: 0.4em;
+      vertical-align: -0.1em;
+      accent-color: var(--accent);
+    }
+
+    /* Standard blockquotes */
+    #content blockquote {
+      margin: 1.1em 0;
+      padding: 0.75em 1.05em;
+      border-left: 4px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      color: var(--text);
+    }
+
+    #content blockquote > :last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code & fenced code blocks */
+    #content code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--bg-subtle);
+      padding: 0.12em 0.36em;
+      border-radius: 4px;
+    }
+
+    #content pre {
+      margin: 1.15em 0;
+      padding: 0.95em 1.1em;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    #content pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 0.82em;
+    }
+
+    /* Tables */
+    #content .table-wrap {
+      overflow-x: auto;
+      margin: 1.2em 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    #content table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9em;
+    }
+
+    #content th, #content td {
+      padding: 0.55em 0.8em;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    #content th {
+      background: var(--bg-subtle);
+      font-family: var(--font-sans);
+      font-weight: 700;
+    }
+
+    #content tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* ==========================================================================
+       8. BIBLE-STUDY SMART STYLING
+       Gracefully enhances bible-researcher notes without affecting general .md
+       ========================================================================== */
+
+    /* Scripture Reading Cue: > **[Mk 1:14-15a]** *Now after John...* */
+    #content blockquote.scripture-cue {
+      background: var(--scripture-bg);
+      border-left: 5px solid var(--scripture-border);
+      border-radius: var(--radius-sm);
+      padding: 0.8em 1.1em;
+      margin: 1.25em 0;
+      color: var(--scripture-text);
+    }
+
+    #content blockquote.scripture-cue.scripture-cue--compact {
+      display: inline-block;
+      padding: 0.5em 0.95em;
+    }
+
+    #content blockquote.scripture-cue .scripture-ref {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35em;
+      background: var(--scripture-badge-bg);
+      color: var(--scripture-badge-text);
+      font-family: var(--font-sans);
+      font-size: 0.84em;
+      font-weight: 700;
+      padding: 0.16em 0.58em;
+      border-radius: 5px;
+      margin-right: 0.45em;
+      vertical-align: baseline;
+      letter-spacing: 0.01em;
+    }
+
+    #content blockquote.scripture-cue .scripture-ref::before {
+      content: "📖";
+      font-size: 0.92em;
+    }
+
+    /* Discussion Question callout container */
+    #content .discussion-block {
+      background: var(--discussion-bg);
+      border-left: 5px solid var(--discussion-border);
+      border-radius: var(--radius-sm);
+      padding: 0.95em 1.2em;
+      margin: 1.4em 0;
+    }
+
+    #content .discussion-block > :first-child {
+      margin-top: 0;
+    }
+
+    #content .discussion-block > :last-child {
+      margin-bottom: 0;
+    }
+
+    #content .discussion-block h2,
+    #content .discussion-block h3,
+    #content .discussion-block h4 {
+      color: var(--discussion-heading);
+      border-bottom: none;
+      padding-bottom: 0;
+      margin-top: 0;
+      margin-bottom: 0.45em;
+    }
+
+    #content .discussion-block h2::before,
+    #content .discussion-block h3::before,
+    #content .discussion-block h4::before {
+      content: "💬 ";
+    }
+
+    /* Teaching Buffer heading & optional badge */
+    #content .teaching-buffer-heading {
+      margin-top: 2.1em;
+      padding-top: 1.1em;
+      border-top: 2px dashed var(--buffer-border);
+      border-bottom: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55em;
+    }
+
+    #content .buffer-badge {
+      display: inline-block;
+      font-family: var(--font-sans);
+      font-size: 0.54em;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--buffer-badge-bg);
+      color: var(--buffer-badge-text);
+      padding: 0.25em 0.65em;
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+
+    /* ==========================================================================
+       9. PRINT STYLES
+       Excludes UI chrome (toolbar, drawers, popovers) and optimizes page breaks.
+       ========================================================================== */
+    @media print {
+      #toolbar,
+      #progress-bar,
+      #toolbar-reveal-zone,
+      #settings-popover,
+      #toc-drawer,
+      #toc-backdrop,
+      #drop-overlay,
+      #toast,
+      #landing {
+        display: none !important;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #111111 !important;
+      }
+
+      #main-container {
+        padding: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+      }
+
+      #content {
+        display: block !important;
+        color: #111111 !important;
+      }
+
+      #content h1, #content h2, #content h3, #content h4 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      #content blockquote.scripture-cue,
+      #content .discussion-block,
+      #content pre,
+      #content .table-wrap {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      #content blockquote.scripture-cue,
+      #content blockquote.scripture-cue .scripture-ref,
+      #content .discussion-block,
+      #content .buffer-badge {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress-bar" aria-hidden="true"></div>
+  <div id="toolbar-reveal-zone" title="Tap to show toolbar"></div>
+
+  <!-- Hidden file input (triggers native Android/OneDrive & desktop picker) -->
+  <input id="file-input" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
+
+  <!-- Top Auto-Hiding Toolbar -->
+  <header id="toolbar" role="banner">
+    <div class="toolbar-group">
+      <button id="btn-toc" class="icon-btn" type="button" aria-label="Table of Contents" title="Table of Contents" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <line x1="4" y1="12" x2="15" y2="12"></line>
+          <line x1="4" y1="18" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <span id="doc-title">Markdown Viewer</span>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="btn-open" class="icon-btn primary" type="button" title="Open a Markdown file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span class="btn-label">Open</span>
+      </button>
+
+      <div class="font-size-group" role="group" aria-label="Font size controls">
+        <button id="btn-font-dec" class="icon-btn" type="button" aria-label="Decrease font size" title="Decrease font size">A−</button>
+        <span id="font-size-label" aria-live="polite">20px</span>
+        <button id="btn-font-inc" class="icon-btn" type="button" aria-label="Increase font size" title="Increase font size">A+</button>
+      </div>
+
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Display settings" aria-expanded="false" title="Theme, font, spacing, width">
+        <span style="font-size:16px;font-weight:700;">Aa</span>
+      </button>
+
+      <button id="btn-wakelock" class="icon-btn" type="button" aria-label="Keep screen awake" aria-pressed="false" title="Keep screen awake">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <line x1="12" y1="2" x2="12" y2="4"></line>
+          <line x1="12" y1="20" x2="12" y2="22"></line>
+          <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+          <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+          <line x1="2" y1="12" x2="4" y2="12"></line>
+          <line x1="20" y1="12" x2="22" y2="12"></line>
+          <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+          <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+        </svg>
+        <span class="btn-label" id="wakelock-label">Awake</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Display Settings Popover -->
+  <section id="settings-popover" role="dialog" aria-label="Display settings">
+    <div class="setting-row">
+      <span class="setting-label">Theme</span>
+      <div class="segmented" data-setting="theme">
+        <button type="button" data-value="light">Light</button>
+        <button type="button" data-value="sepia">Sepia</button>
+        <button type="button" data-value="dark">Dark</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <span class="setting-label">Typeface</span>
+      <div class="segmented" data-setting="font">
+        <button type="button" data-value="sans">Sans</button>
+        <button type="button" data-value="serif">Serif</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <span class="setting-label">Line Spacing</span>
+      <div class="segmented" data-setting="spacing">
+        <button type="button" data-value="compact">Compact</button>
+        <button type="button" data-value="comfortable">Normal</button>
+        <button type="button" data-value="relaxed">Relaxed</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <span class="setting-label">Reading Width</span>
+      <div class="segmented" data-setting="width">
+        <button type="button" data-value="narrow">Narrow</button>
+        <button type="button" data-value="medium">Medium</button>
+        <button type="button" data-value="wide">Wide</button>
+        <button type="button" data-value="full">Full</button>
+      </div>
+    </div>
+
+    <div class="popover-footer">
+      <button id="btn-reset-settings" class="text-link-btn" type="button">Reset Defaults</button>
+      <button id="btn-load-sample-pop" class="text-link-btn" type="button">Sample Lesson</button>
+    </div>
+  </section>
+
+  <!-- Collapsible Table of Contents Drawer -->
+  <div id="toc-backdrop" aria-hidden="true"></div>
+  <aside id="toc-drawer" aria-label="Table of Contents">
+    <div class="toc-header">
+      <h2>Sections</h2>
+      <button id="btn-toc-close" class="icon-btn" type="button" aria-label="Close Table of Contents">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <ul id="toc-list"></ul>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main id="main-container">
+    <section id="landing">
+      <h1>Markdown Viewer</h1>
+      <p>
+        Open any <code>.md</code> file directly from OneDrive or device storage for clean,
+        scalable podium reading—no cloud sign-in, no local copies, works offline once cached.
+      </p>
+      <div class="landing-actions">
+        <button id="btn-landing-open" class="cta-btn primary" type="button">Open Markdown (.md)</button>
+        <button id="btn-landing-sample" class="cta-btn" type="button">Preview Sample Lesson</button>
+      </div>
+      <div class="landing-hint">Tip: On desktop, you can also drag and drop a <code>.md</code> file anywhere onto this page.</div>
+    </section>
+
+    <article id="content" aria-live="polite"></article>
+  </main>
+
+  <div id="drop-overlay">Drop .md file to view</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ========================================================================
+         1. BUILT-IN SAMPLE LESSON (for instant preview & CSS fine-tuning)
+         ======================================================================== */
+      const SAMPLE_FILENAME = "L04 Mk 1.14-20 Kingdom & Calling (Sample).md";
+      const SAMPLE_MARKDOWN = `---
+title: Lesson 4 — The Kingdom Announced & First Disciples
+series: Gospel of Mark
+---
+
+# Lesson 4: The Kingdom Announced & First Disciples
+*Mark 1:14–20 | Adult Sunday School — Sample Preview*
+
+## Introduction
+- **Series bridge** — Last week: Jesus' baptism and wilderness testing *(Mk 1:9–13)* proved He is the faithful Son.
+- **Today's tension** — John is silenced in prison, yet Jesus steps into Galilee announcing that God's long-awaited reign has arrived.
+
+---
+
+## 1. The Gospel of the Kingdom
+
+> **[Mk 1:14-15]** *Now after John was arrested, Jesus came into Galilee, proclaiming the gospel of God, and saying, "The time is fulfilled, and the kingdom of God is at hand; repent and believe in the gospel."*
+
+### The Arrival of God's Reign
+- **"The time is fulfilled"** — Gr: *kairos* [kigh-ROS], not clock time (*chronos*) but God's decisive appointed moment.
+  - Echoes Daniel 7:13–14 and Isaiah 52:7 (*"good news"* / Gr: *euangelion* [yoo-ahn-GEL-ee-on]).
+  - First-century Roman hearers knew *euangelion* as a royal herald announcing a new emperor's reign.
+- **Two inseparable responses** — *Repent* (turn allegiance away from self) and *believe* (trust the King's promise).
+  - Both verbs are **present imperatives**: ongoing posture of life, not a one-time past event.
+
+### Discussion Question
+- **Question:** If a first-century Galilean heard that God's kingdom was "at hand," what political or military expectations would jump to mind—and how does Jesus' call to *repent and believe* challenge those expectations for us today?
+- **Possible Responses:**
+  - Expecting Rome to be overthrown rather than personal hearts confronted.
+  - Assuming "good news" means comfort instead of surrendering allegiance.
+  - Treating repentance as guilt-feeling rather than turning toward a new King.
+- **Transition:** → Next: watch what immediate, costly allegiance looks like on the shore of Galilee.
+
+---
+
+## 2. The Call of the First Four Disciples
+
+> **[Mk 1:16-20]** *Passing alongside the Sea of Galilee, he saw Simon and Andrew the brother of Simon casting a net into the sea, for they were fishermen. And Jesus said to them, "Follow me, and I will make you become fishers of men."*
+
+### Ordinary Men, Extraordinary Summons
+- **Fishing economy in Capernaum** — Simon, Andrew, James, and John were not destitute; Zebedee had *hired servants* *(v. 20)*.
+- **Rabbinic reversal** — Normally students applied to study under a rabbi; here **the Rabbi chooses His disciples**.
+- **"Immediately" (*euthys* [yoo-THOOS])** — Mark's trademark word highlighting the unmistakable authority of Jesus' voice.
+
+| Element | Typical 1st-Century Rabbi | Jesus in Mark 1 |
+| :--- | :--- | :--- |
+| **Initiative** | Student petitions the teacher | Jesus calls personally |
+| **Focus** | Mastering Torah interpretation | Allegiance to His person |
+| **Mission** | Preserving tradition | *Fishers of men* (gathering God's people) |
+
+### Discussion Question
+- **Question:** James and John leave their father and hired servants in the boat. What makes the difference between reckless abandonment of responsibility and faithful obedience to Christ's call?
+- **Possible Responses:**
+  - Jesus' call always aligns with His clear Word, not impulsive whims.
+  - Faithfulness often means reordering priorities inside our current vocation.
+- **Transition:** → Leads to: summarizing how the King's authority reshapes our week.
+
+---
+
+## Conclusion & Application
+- **Core takeaway** — The Kingdom arrives wherever Jesus reigns as King, beginning with daily repentance and trust.
+- **Next week** — Mark 1:21–34: Jesus' authority over unclean spirits and disease in Capernaum.
+
+## Teaching Buffer
+> **[Jer 16:16]** *Behold, I am sending for many fishers, declares the LORD, and they shall catch them...*
+
+- **Old Testament background of "fishers of men"** — In Jeremiah 16 and Amos 4:2, "fishing" was a metaphor of divine judgment gathering the nations; Jesus transforms the image into a mission of **rescue and redemption**.
+`;
+
+      /* ========================================================================
+         2. STATE & PERSISTENCE
+         ======================================================================== */
+      const STORAGE_KEY = "md_viewer_prefs_v1";
+      const DEFAULTS = {
+        fontSize: 20,
+        theme: "light",
+        font: "sans",
+        spacing: "comfortable",
+        width: "medium"
+      };
+      const MIN_FONT = 14;
+      const MAX_FONT = 36;
+      const FONT_STEP = 2;
+
+      let prefs = loadPrefs();
+      let wakeLockSentinel = null;
+      let wakeLockDesired = false;
+      let hasDocument = false;
+      let tocObserver = null;
+      let lastScrollY = window.scrollY;
+      let toastTimer = null;
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+        } catch (_) { /* ignore storage errors */ }
+        return { ...DEFAULTS };
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch (_) { /* ignore storage errors */ }
+      }
+
+      /* ========================================================================
+         3. DOM REFERENCES
+         ======================================================================== */
+      const rootEl = document.documentElement;
+      const toolbar = document.getElementById("toolbar");
+      const revealZone = document.getElementById("toolbar-reveal-zone");
+      const progressBar = document.getElementById("progress-bar");
+      const docTitleEl = document.getElementById("doc-title");
+      const fileInput = document.getElementById("file-input");
+
+      const btnToc = document.getElementById("btn-toc");
+      const btnTocClose = document.getElementById("btn-toc-close");
+      const tocDrawer = document.getElementById("toc-drawer");
+      const tocBackdrop = document.getElementById("toc-backdrop");
+      const tocList = document.getElementById("toc-list");
+
+      const btnOpen = document.getElementById("btn-open");
+      const btnLandingOpen = document.getElementById("btn-landing-open");
+      const btnLandingSample = document.getElementById("btn-landing-sample");
+      const btnLoadSamplePop = document.getElementById("btn-load-sample-pop");
+
+      const btnFontDec = document.getElementById("btn-font-dec");
+      const btnFontInc = document.getElementById("btn-font-inc");
+      const fontSizeLabel = document.getElementById("font-size-label");
+
+      const btnSettings = document.getElementById("btn-settings");
+      const settingsPopover = document.getElementById("settings-popover");
+      const btnResetSettings = document.getElementById("btn-reset-settings");
+
+      const btnWakeLock = document.getElementById("btn-wakelock");
+      const wakeLockLabel = document.getElementById("wakelock-label");
+
+      const landingEl = document.getElementById("landing");
+      const contentEl = document.getElementById("content");
+      const dropOverlay = document.getElementById("drop-overlay");
+      const toastEl = document.getElementById("toast");
+
+      /* ========================================================================
+         4. APPLY PREFERENCES & UI HELPERS
+         ======================================================================== */
+      function applyPrefs() {
+        prefs.fontSize = Math.max(MIN_FONT, Math.min(MAX_FONT, Number(prefs.fontSize) || DEFAULTS.fontSize));
+        rootEl.style.setProperty("--font-size", prefs.fontSize + "px");
+        rootEl.setAttribute("data-theme", prefs.theme);
+        rootEl.setAttribute("data-font", prefs.font);
+        rootEl.setAttribute("data-spacing", prefs.spacing);
+        rootEl.setAttribute("data-width", prefs.width);
+
+        fontSizeLabel.textContent = prefs.fontSize + "px";
+        btnFontDec.disabled = prefs.fontSize <= MIN_FONT;
+        btnFontInc.disabled = prefs.fontSize >= MAX_FONT;
+
+        // Update browser theme-color meta tag for mobile chrome bar
+        const themeColors = { light: "#fcfcfa", sepia: "#f6efe2", dark: "#15171b" };
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute("content", themeColors[prefs.theme] || "#fcfcfa");
+
+        // Sync active state on segmented buttons
+        settingsPopover.querySelectorAll(".segmented").forEach(group => {
+          const key = group.dataset.setting;
+          group.querySelectorAll("button").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.value === prefs[key]);
+          });
+        });
+      }
+
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      function showToolbar() {
+        document.body.classList.remove("toolbar-hidden");
+      }
+
+      function hideToolbar() {
+        if (!hasDocument) return;
+        if (tocDrawer.classList.contains("open") || settingsPopover.classList.contains("open")) return;
+        document.body.classList.add("toolbar-hidden");
+      }
+
+      /* ========================================================================
+         5. ZERO-DEPENDENCY GFM MARKDOWN PARSER
+         ======================================================================== */
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeUrl(url) {
+        const trimmed = url.trim();
+        if (/^(https?:|mailto:|#)/i.test(trimmed)) return escapeHtml(trimmed);
+        return "#";
+      }
+
+      function parseInline(text) {
+        const codeSpans = [];
+        // 1. Protect inline code spans
+        let out = text.replace(/`([^`]+)`/g, (_, code) => {
+          const idx = codeSpans.length;
+          codeSpans.push("<code>" + escapeHtml(code) + "</code>");
+          return "\u0000CODE" + idx + "\u0000";
+        });
+
+        // 2. Escape remaining raw HTML
+        out = escapeHtml(out);
+
+        // 3. Handle backslash escapes for common markdown punctuation
+        const escapes = [];
+        out = out.replace(/\\([\\`*_{}[\]()#+\-.!~|])/g, (_, ch) => {
+          const idx = escapes.length;
+          escapes.push(ch);
+          return "\u0000ESC" + idx + "\u0000";
+        });
+
+        // 4. Links: [label](url)
+        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, label, url, title) => {
+          const safe = sanitizeUrl(url);
+          const isExternal = /^https?:/i.test(url.trim());
+          const extra = isExternal ? ' target="_blank" rel="noopener noreferrer"' : "";
+          const titleAttr = title ? ` title="${title}"` : "";
+          return `<a href="${safe}"${titleAttr}${extra}>${label}</a>`;
+        });
+
+        // 5. Bold + Italic, Bold, Italic, Strikethrough
+        out = out.replace(/\*\*\*([^\n]+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+        out = out.replace(/\*\*([^\n]+?)\*\*/g, "<strong>$1</strong>");
+        out = out.replace(/(^|[^\w])__([^\n]+?)__(?=[^\w]|$)/g, "$1<strong>$2</strong>");
+        out = out.replace(/\*([^*\n]+?)\*/g, "<em>$1</em>");
+        out = out.replace(/(^|[^\w])_([^_\n]+?)_(?=[^\w]|$)/g, "$1<em>$2</em>");
+        out = out.replace(/~~([^~\n]+?)~~/g, "<del>$1</del>");
+
+        // 6. Restore escapes and code spans
+        out = out.replace(/\u0000ESC(\d+)\u0000/g, (_, i) => escapes[Number(i)]);
+        out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeSpans[Number(i)]);
+        return out;
+      }
+
+      function stripFrontmatter(md) {
+        if (!md.startsWith("---\n") && !md.startsWith("---\r\n")) return md;
+        const match = md.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+        return match ? md.slice(match[0].length) : md;
+      }
+
+      function slugify(text, usedSlugs) {
+        const base = text
+          .toLowerCase()
+          .replace(/<[^>]+>/g, "")
+          .replace(/[^a-z0-9\s-]/g, "")
+          .trim()
+          .replace(/\s+/g, "-") || "section";
+        let slug = base;
+        let n = 2;
+        while (usedSlugs.has(slug)) {
+          slug = `${base}-${n++}`;
+        }
+        usedSlugs.add(slug);
+        return slug;
+      }
+
+      function isTableSeparator(line) {
+        return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+      }
+
+      function splitTableRow(line) {
+        let s = line.trim();
+        if (s.startsWith("|")) s = s.slice(1);
+        if (s.endsWith("|")) s = s.slice(0, -1);
+        return s.split("|").map(cell => cell.trim());
+      }
+
+      function parseMarkdown(rawMd, usedSlugs = new Set()) {
+        const md = stripFrontmatter(rawMd).replace(/\r\n?/g, "\n");
+        const lines = md.split("\n");
+        const html = [];
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+
+          // Blank line
+          if (/^\s*$/.test(line)) {
+            i++;
+            continue;
+          }
+
+          // Fenced code block (```)
+          const fenceMatch = line.match(/^\s*```(\w*)\s*$/);
+          if (fenceMatch) {
+            const lang = fenceMatch[1];
+            const codeLines = [];
+            i++;
+            while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+              codeLines.push(lines[i]);
+              i++;
+            }
+            if (i < lines.length) i++; // consume closing ```
+            const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
+            html.push(`<pre><code${langClass}>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+            continue;
+          }
+
+          // ATX Headings (# to ######)
+          const headingMatch = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
+          if (headingMatch) {
+            const level = headingMatch[1].length;
+            const rawHeading = headingMatch[2];
+            const rendered = parseInline(rawHeading);
+            const id = slugify(rawHeading, usedSlugs);
+            html.push(`<h${level} id="${id}">${rendered}</h${level}>`);
+            i++;
+            continue;
+          }
+
+          // Horizontal rule
+          if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
+            html.push("<hr />");
+            i++;
+            continue;
+          }
+
+          // Blockquote
+          if (/^\s*>/.test(line)) {
+            const bqLines = [];
+            while (i < lines.length && (/^\s*>/.test(lines[i]) || (bqLines.length && lines[i].trim() !== "" && !/^\s*(?:#{1,6}\s|```|[-*+]\s|\d+\.\s)/.test(lines[i])))) {
+              bqLines.push(lines[i].replace(/^\s*>\s?/, ""));
+              i++;
+            }
+            html.push(`<blockquote>${parseMarkdown(bqLines.join("\n"), usedSlugs)}</blockquote>`);
+            continue;
+          }
+
+          // GFM Table
+          if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+            const headers = splitTableRow(line);
+            const aligns = splitTableRow(lines[i + 1]).map(cell => {
+              if (cell.startsWith(":") && cell.endsWith(":")) return "center";
+              if (cell.endsWith(":")) return "right";
+              return "left";
+            });
+            i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
+              rows.push(splitTableRow(lines[i]));
+              i++;
+            }
+            let tbl = '<div class="table-wrap"><table><thead><tr>';
+            headers.forEach((h, idx) => {
+              const align = aligns[idx] ? ` style="text-align:${aligns[idx]}"` : "";
+              tbl += `<th${align}>${parseInline(h)}</th>`;
+            });
+            tbl += "</tr></thead><tbody>";
+            rows.forEach(row => {
+              tbl += "<tr>";
+              headers.forEach((_, idx) => {
+                const align = aligns[idx] ? ` style="text-align:${aligns[idx]}"` : "";
+                tbl += `<td${align}>${parseInline(row[idx] || "")}</td>`;
+              });
+              tbl += "</tr>";
+            });
+            tbl += "</tbody></table></div>";
+            html.push(tbl);
+            continue;
+          }
+
+          // Lists (nested unordered & ordered)
+          if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) {
+            const listItems = [];
+            while (i < lines.length) {
+              const cur = lines[i];
+              if (/^\s*$/.test(cur)) {
+                // Allow a single blank line inside a loose list if the next non-blank line is a list item
+                if (i + 1 < lines.length && /^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i + 1])) {
+                  i++;
+                  continue;
+                }
+                break;
+              }
+              const itemMatch = cur.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+              if (itemMatch) {
+                const indent = itemMatch[1].replace(/\t/g, "  ").length;
+                const type = /^\d+\.$/.test(itemMatch[2]) ? "ol" : "ul";
+                let body = itemMatch[3];
+                // Task list checkbox support
+                let checkbox = "";
+                const taskMatch = body.match(/^\[([ xX])\]\s+(.*)$/);
+                if (taskMatch) {
+                  const checked = taskMatch[1].toLowerCase() === "x" ? " checked" : "";
+                  checkbox = `<input type="checkbox" disabled${checked} />`;
+                  body = taskMatch[2];
+                }
+                listItems.push({ indent, type, text: checkbox + parseInline(body) });
+                i++;
+              } else if (/^\s{2,}\S/.test(cur) && listItems.length > 0) {
+                // Continuation line for previous list item
+                listItems[listItems.length - 1].text += " " + parseInline(cur.trim());
+                i++;
+              } else {
+                break;
+              }
+            }
+            html.push(renderNestedList(listItems));
+            continue;
+          }
+
+          // Paragraph
+          const paraLines = [];
+          while (
+            i < lines.length &&
+            !/^\s*$/.test(lines[i]) &&
+            !/^\s*(?:#{1,6}\s|```|>|(?:[-*_]\s*){3,}$|(?:[-*+]|\d+\.)\s+)/.test(lines[i])
+          ) {
+            if (lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+              break;
+            }
+            paraLines.push(lines[i]);
+            i++;
+          }
+          const joined = paraLines
+            .map((l, idx) => (idx < paraLines.length - 1 && /  $/.test(l)) ? parseInline(l.trimEnd()) + "<br />" : parseInline(l.trim()))
+            .join(" ");
+          html.push(`<p>${joined}</p>`);
+        }
+
+        return html.join("\n");
+      }
+
+      function renderNestedList(items) {
+        const stack = [];
+        let out = "";
+
+        for (const item of items) {
+          // Close deeper levels
+          while (stack.length > 0 && item.indent < stack[stack.length - 1].indent) {
+            out += `</li></${stack.pop().type}>`;
+          }
+
+          if (stack.length === 0 || item.indent > stack[stack.length - 1].indent) {
+            out += `<${item.type}><li>${item.text}`;
+            stack.push({ indent: item.indent, type: item.type });
+          } else {
+            // Same level: if switching ul <-> ol, close & reopen
+            if (stack[stack.length - 1].type !== item.type) {
+              out += `</li></${stack.pop().type}><${item.type}><li>${item.text}`;
+              stack.push({ indent: item.indent, type: item.type });
+            } else {
+              out += `</li><li>${item.text}`;
+            }
+          }
+        }
+
+        while (stack.length > 0) {
+          out += `</li></${stack.pop().type}>`;
+        }
+        return out;
+      }
+
+      /* ========================================================================
+         6. BIBLE-STUDY SMART STYLING POST-PROCESSOR
+         ======================================================================== */
+      function enhanceLessonMarkup(container) {
+        // A. Scripture Reading Cues:
+        //    Matches blockquotes whose opening element is <strong>[Reference]</strong>,
+        //    both standalone and with inline/multi-line Scripture text.
+        container.querySelectorAll("blockquote").forEach(bq => {
+          const firstP = bq.querySelector("p");
+          if (!firstP) return;
+
+          // Find first non-whitespace child node
+          let firstNode = null;
+          for (const node of firstP.childNodes) {
+            if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() === "") continue;
+            firstNode = node;
+            break;
+          }
+
+          if (firstNode && firstNode.nodeName === "STRONG" && /^\s*\[[^\]]+\]:?\s*$/.test(firstNode.textContent)) {
+            bq.classList.add("scripture-cue");
+            firstNode.classList.add("scripture-ref");
+            // Clean brackets slightly or preserve as written — keep Ken's exact [Mk 1:14-15a] text
+            const hasMoreContent =
+              bq.children.length > 1 ||
+              Array.from(firstP.childNodes).some(n => n !== firstNode && n.textContent.trim() !== "");
+            if (!hasMoreContent) {
+              bq.classList.add("scripture-cue--compact");
+            }
+          }
+        });
+
+        // B. Discussion Questions (Heading-based):
+        //    Wraps "Discussion Question" headings + following content up to next same/higher heading or <hr>
+        const headings = Array.from(container.querySelectorAll("h2, h3, h4"));
+        headings.forEach(h => {
+          if (/^discussion\s+question/i.test(h.textContent.trim())) {
+            const level = Number(h.tagName.slice(1));
+            const wrapper = document.createElement("section");
+            wrapper.className = "discussion-block";
+            h.parentNode.insertBefore(wrapper, h);
+            wrapper.appendChild(h);
+
+            let next = wrapper.nextElementSibling;
+            while (next) {
+              if (next.tagName === "HR") break;
+              if (/^H[1-6]$/.test(next.tagName) && Number(next.tagName.slice(1)) <= level) break;
+              const toMove = next;
+              next = next.nextElementSibling;
+              wrapper.appendChild(toMove);
+            }
+          }
+        });
+
+        // C. Discussion Questions (Paragraph-based fallback, e.g., **Discussion Question:** ...):
+        Array.from(container.querySelectorAll("p")).forEach(p => {
+          if (p.closest(".discussion-block")) return;
+          const firstStrong = p.firstElementChild;
+          if (firstStrong && firstStrong.tagName === "STRONG" && /^discussion\s+question/i.test(firstStrong.textContent.trim())) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "discussion-block";
+            p.parentNode.insertBefore(wrapper, p);
+            wrapper.appendChild(p);
+
+            let next = wrapper.nextElementSibling;
+            while (next && (next.tagName === "UL" || next.tagName === "OL" || (next.tagName === "P" && /^(possible\s+responses|transition)/i.test(next.textContent.trim())))) {
+              const toMove = next;
+              next = next.nextElementSibling;
+              wrapper.appendChild(toMove);
+            }
+          }
+        });
+
+        // D. Teaching Buffer heading:
+        container.querySelectorAll("h1, h2, h3, h4").forEach(h => {
+          if (/teaching\s+buffer/i.test(h.textContent.trim())) {
+            h.classList.add("teaching-buffer-heading");
+            const badge = document.createElement("span");
+            badge.className = "buffer-badge";
+            badge.textContent = "Optional Buffer";
+            h.appendChild(badge);
+          }
+        });
+      }
+
+      /* ========================================================================
+         7. TABLE OF CONTENTS BUILDER & ACTIVE SECTION TRACKING
+         ======================================================================== */
+      function buildToc() {
+        tocList.innerHTML = "";
+        if (tocObserver) {
+          tocObserver.disconnect();
+          tocObserver = null;
+        }
+
+        const headings = Array.from(contentEl.querySelectorAll("h1, h2, h3"));
+        if (headings.length === 0) {
+          tocList.innerHTML = '<li class="toc-empty">No headings found in this document.</li>';
+          btnToc.disabled = false;
+          return;
+        }
+
+        const linkMap = new Map();
+        headings.forEach(h => {
+          const li = document.createElement("li");
+          li.className = "toc-" + h.tagName.toLowerCase();
+          const a = document.createElement("a");
+          a.href = "#" + h.id;
+          // Strip optional badge text from TOC label
+          const clone = h.cloneNode(true);
+          clone.querySelectorAll(".buffer-badge").forEach(b => b.remove());
+          a.textContent = clone.textContent.trim();
+          a.addEventListener("click", e => {
+            e.preventDefault();
+            closeToc();
+            h.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          li.appendChild(a);
+          tocList.appendChild(li);
+          linkMap.set(h.id, a);
+        });
+
+        btnToc.disabled = false;
+
+        if ("IntersectionObserver" in window) {
+          tocObserver = new IntersectionObserver(entries => {
+            const visible = entries.filter(e => e.isIntersecting);
+            if (visible.length > 0) {
+              const topId = visible[0].target.id;
+              linkMap.forEach((link, id) => link.classList.toggle("active", id === topId));
+            }
+          }, { rootMargin: "-70px 0px -70% 0px", threshold: 0.1 });
+
+          headings.forEach(h => tocObserver.observe(h));
+        }
+      }
+
+      function openToc() {
+        closeSettings();
+        showToolbar();
+        tocDrawer.classList.add("open");
+        tocBackdrop.classList.add("open");
+      }
+
+      function closeToc() {
+        tocDrawer.classList.remove("open");
+        tocBackdrop.classList.remove("open");
+      }
+
+      function toggleSettings() {
+        const isOpen = settingsPopover.classList.toggle("open");
+        btnSettings.setAttribute("aria-expanded", String(isOpen));
+        btnSettings.classList.toggle("active", isOpen);
+        if (isOpen) {
+          closeToc();
+          showToolbar();
+        }
+      }
+
+      function closeSettings() {
+        settingsPopover.classList.remove("open");
+        btnSettings.setAttribute("aria-expanded", "false");
+        btnSettings.classList.remove("active");
+      }
+
+      /* ========================================================================
+         8. DOCUMENT LOADING
+         ======================================================================== */
+      function renderDocument(filename, markdownText) {
+        hasDocument = true;
+        const cleanTitle = filename.replace(/\.(md|markdown|txt)$/i, "");
+        docTitleEl.textContent = cleanTitle;
+        document.title = cleanTitle + " — Markdown Viewer";
+
+        contentEl.innerHTML = parseMarkdown(markdownText);
+        enhanceLessonMarkup(contentEl);
+
+        landingEl.style.display = "none";
+        contentEl.classList.add("visible");
+        buildToc();
+
+        window.scrollTo({ top: 0, behavior: "instant" });
+        updateProgress();
+        showToolbar();
+      }
+
+      function readFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          renderDocument(file.name, String(reader.result || ""));
+          showToast("Opened " + file.name);
+        };
+        reader.onerror = () => {
+          showToast("Could not read file.");
+        };
+        reader.readAsText(file);
+      }
+
+      /* ========================================================================
+         9. WAKELOCK (KEEP SCREEN AWAKE)
+         ======================================================================== */
+      async function acquireWakeLock(silent = false) {
+        if (!("wakeLock" in navigator)) {
+          if (!silent) showToast("Keep-awake requires Chrome over HTTPS");
+          return false;
+        }
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => {
+            if (!wakeLockDesired) updateWakeLockUI(false);
+          });
+          updateWakeLockUI(true);
+          if (!silent) showToast("Screen will stay awake");
+          return true;
+        } catch (_) {
+          updateWakeLockUI(false);
+          if (!silent) showToast("Screen wake lock unavailable here");
+          return false;
+        }
+      }
+
+      async function releaseWakeLock() {
+        wakeLockDesired = false;
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (_) {}
+          wakeLockSentinel = null;
+        }
+        updateWakeLockUI(false);
+        showToast("Screen sleep restored");
+      }
+
+      function updateWakeLockUI(active) {
+        btnWakeLock.classList.toggle("active", active);
+        btnWakeLock.setAttribute("aria-pressed", String(active));
+        wakeLockLabel.textContent = active ? "Awake" : "Awake";
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && wakeLockDesired) {
+          acquireWakeLock(true);
+        }
+      });
+
+      /* ========================================================================
+         10. SCROLL PROGRESS & AUTO-HIDING TOOLBAR
+         ======================================================================== */
+      function updateProgress() {
+        const scrollTop = window.scrollY;
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100)) : 0;
+        progressBar.style.width = pct + "%";
+      }
+
+      window.addEventListener("scroll", () => {
+        updateProgress();
+        if (!hasDocument) return;
+
+        const currentY = window.scrollY;
+        const delta = currentY - lastScrollY;
+
+        if (currentY < 60) {
+          showToolbar();
+        } else if (delta > 14) {
+          hideToolbar();
+        } else if (delta < -12) {
+          showToolbar();
+        }
+        lastScrollY = currentY;
+      }, { passive: true });
+
+      revealZone.addEventListener("click", showToolbar);
+
+      /* ========================================================================
+         11. EVENT LISTENERS
+         ======================================================================== */
+      btnOpen.addEventListener("click", () => fileInput.click());
+      btnLandingOpen.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        if (file) readFile(file);
+        fileInput.value = ""; // allow re-opening the same file after edits
+      });
+
+      btnLandingSample.addEventListener("click", () => {
+        renderDocument(SAMPLE_FILENAME, SAMPLE_MARKDOWN);
+      });
+
+      btnLoadSamplePop.addEventListener("click", () => {
+        closeSettings();
+        renderDocument(SAMPLE_FILENAME, SAMPLE_MARKDOWN);
+      });
+
+      btnFontDec.addEventListener("click", () => {
+        prefs.fontSize = Math.max(MIN_FONT, prefs.fontSize - FONT_STEP);
+        applyPrefs();
+        savePrefs();
+      });
+
+      btnFontInc.addEventListener("click", () => {
+        prefs.fontSize = Math.min(MAX_FONT, prefs.fontSize + FONT_STEP);
+        applyPrefs();
+        savePrefs();
+      });
+
+      btnSettings.addEventListener("click", e => {
+        e.stopPropagation();
+        toggleSettings();
+      });
+
+      settingsPopover.querySelectorAll(".segmented button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.parentElement.dataset.setting;
+          prefs[key] = btn.dataset.value;
+          applyPrefs();
+          savePrefs();
+        });
+      });
+
+      btnResetSettings.addEventListener("click", () => {
+        prefs = { ...DEFAULTS };
+        applyPrefs();
+        savePrefs();
+        showToast("Display settings reset");
+      });
+
+      btnToc.addEventListener("click", openToc);
+      btnTocClose.addEventListener("click", closeToc);
+      tocBackdrop.addEventListener("click", closeToc);
+
+      btnWakeLock.addEventListener("click", () => {
+        if (wakeLockDesired) {
+          releaseWakeLock();
+        } else {
+          wakeLockDesired = true;
+          acquireWakeLock(false);
+        }
+      });
+
+      // Close popover on outside click or Escape
+      document.addEventListener("click", e => {
+        if (settingsPopover.classList.contains("open") &&
+            !settingsPopover.contains(e.target) &&
+            !btnSettings.contains(e.target)) {
+          closeSettings();
+        }
+      });
+
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+          closeSettings();
+          closeToc();
+        }
+      });
+
+      // Desktop Drag & Drop
+      let dragDepth = 0;
+      window.addEventListener("dragenter", e => {
+        e.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.add("active");
+      });
+      window.addEventListener("dragover", e => {
+        e.preventDefault();
+      });
+      window.addEventListener("dragleave", () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay.classList.remove("active");
+      });
+      window.addEventListener("drop", e => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.remove("active");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) readFile(file);
+      });
+
+      // Initialize
+      applyPrefs();
+    })();
+  </script>
+</body>
+</html>
