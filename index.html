@@ -352,6 +352,70 @@
       margin-bottom: 6px;
     }
 
+    .setting-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .setting-label-row .setting-label {
+      margin-bottom: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .status-pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .status-pill.status-ready {
+      color: #1f7a45;
+      background: rgba(31, 122, 69, 0.12);
+    }
+
+    [data-theme="dark"] .status-pill.status-ready {
+      color: #63d297;
+      background: rgba(99, 210, 151, 0.15);
+    }
+
+    .status-pill.status-offline {
+      color: #b4690e;
+      background: rgba(180, 105, 14, 0.14);
+    }
+
+    [data-theme="dark"] .status-pill.status-offline {
+      color: #f0b35c;
+      background: rgba(240, 179, 92, 0.16);
+    }
+
+    .status-pill.status-loading {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Keep Logos RefTagger tooltips cleanly layered */
+    .rtTooltip {
+      z-index: 160 !important;
+    }
+
     .segmented {
       display: grid;
       grid-auto-flow: column;
@@ -935,8 +999,14 @@
       #toc-backdrop,
       #drop-overlay,
       #toast,
-      #landing {
+      #landing,
+      .rtTooltip {
         display: none !important;
+      }
+
+      #content a.rtBibleRef {
+        color: inherit !important;
+        text-decoration: none !important;
       }
 
       body {
@@ -1086,6 +1156,17 @@
       </div>
     </div>
 
+    <div class="setting-row">
+      <div class="setting-label-row">
+        <span class="setting-label">Bible Tooltips (ESV)</span>
+        <span id="reftagger-status" class="status-pill">Off</span>
+      </div>
+      <div class="segmented" data-setting="reftagger">
+        <button type="button" data-value="on">On</button>
+        <button type="button" data-value="off">Off</button>
+      </div>
+    </div>
+
     <div class="popover-footer">
       <button id="btn-reset-settings" class="text-link-btn" type="button">Reset Defaults</button>
     </div>
@@ -1143,7 +1224,8 @@
         theme: "light",
         font: "sans",
         spacing: "comfortable",
-        width: "medium"
+        width: "medium",
+        reftagger: "on"
       };
       const MIN_FONT = 14;
       const MAX_FONT = 36;
@@ -1153,6 +1235,8 @@
       let wakeLockSentinel = null;
       let wakeLockDesired = false;
       let hasDocument = false;
+      let currentDoc = null;
+      let refTaggerState = "idle";
       let tocObserver = null;
       let lastScrollY = window.scrollY;
       let toastTimer = null;
@@ -1217,6 +1301,7 @@
       const btnSettings = document.getElementById("btn-settings");
       const settingsPopover = document.getElementById("settings-popover");
       const btnResetSettings = document.getElementById("btn-reset-settings");
+      const refTaggerStatusEl = document.getElementById("reftagger-status");
 
       const btnWakeLock = document.getElementById("btn-wakelock");
       const wakeLockLabel = document.getElementById("wakelock-label");
@@ -1738,8 +1823,10 @@
         return base.replace(/\.[^/.]+$/, "");
       }
 
-      function renderDocument(filename, text, persist = true) {
+      function renderDocument(filename, text, persist = true, preserveScroll = false) {
+        const savedScroll = preserveScroll ? window.scrollY : 0;
         hasDocument = true;
+        currentDoc = { filename, text };
         const cleanTitle = stripExtension(filename);
         docTitleEl.textContent = cleanTitle;
         tocFilenameEl.textContent = cleanTitle;
@@ -1761,10 +1848,127 @@
         contentEl.classList.add("visible");
         buildToc();
 
-        window.scrollTo({ top: 0, behavior: "instant" });
+        if (prefs.reftagger === "on") {
+          initRefTagger();
+        }
+
+        window.scrollTo({ top: savedScroll, behavior: "instant" });
         updateProgress();
-        showToolbar();
+        if (!preserveScroll) showToolbar();
       }
+
+      /* ========================================================================
+         8b. LOGOS REFTAGGER (ESV TOOLTIPS — GRACEFUL ONLINE ENHANCEMENT)
+         ======================================================================== */
+      function getRefTaggerTooltipStyle() {
+        return prefs.theme === "dark" ? "dark" : "light";
+      }
+
+      function updateRefTaggerStatus() {
+        if (!refTaggerStatusEl) return;
+        refTaggerStatusEl.className = "status-pill";
+
+        if (prefs.reftagger !== "on") {
+          refTaggerStatusEl.textContent = "Off";
+          return;
+        }
+        if (!navigator.onLine) {
+          refTaggerStatusEl.textContent = "Offline";
+          refTaggerStatusEl.classList.add("status-offline");
+          return;
+        }
+        if (refTaggerState === "ready") {
+          refTaggerStatusEl.textContent = "Ready";
+          refTaggerStatusEl.classList.add("status-ready");
+        } else if (refTaggerState === "loading") {
+          refTaggerStatusEl.textContent = "Loading…";
+          refTaggerStatusEl.classList.add("status-loading");
+        } else if (refTaggerState === "unavailable") {
+          refTaggerStatusEl.textContent = "Unavailable";
+          refTaggerStatusEl.classList.add("status-offline");
+        } else {
+          refTaggerStatusEl.textContent = "Ready";
+          refTaggerStatusEl.classList.add("status-ready");
+        }
+      }
+
+      function tagCurrentDocument() {
+        if (!hasDocument || prefs.reftagger !== "on" || !navigator.onLine) return;
+        if (!window.refTagger || typeof window.refTagger.tag !== "function") return;
+        try {
+          if (window.refTagger.settings) {
+            window.refTagger.settings.tooltipStyle = getRefTaggerTooltipStyle();
+          }
+          window.refTagger.tag(contentEl);
+        } catch (_) { /* fail silently */ }
+      }
+
+      function initRefTagger() {
+        if (prefs.reftagger !== "on") {
+          updateRefTaggerStatus();
+          return;
+        }
+        if (!navigator.onLine) {
+          refTaggerState = "unavailable";
+          updateRefTaggerStatus();
+          return;
+        }
+        if (window.refTagger && typeof window.refTagger.tag === "function") {
+          refTaggerState = "ready";
+          updateRefTaggerStatus();
+          tagCurrentDocument();
+          return;
+        }
+        if (refTaggerState === "loading") {
+          updateRefTaggerStatus();
+          return;
+        }
+
+        refTaggerState = "loading";
+        updateRefTaggerStatus();
+
+        window.refTagger = {
+          settings: {
+            bibleVersion: "ESV",
+            tooltipStyle: getRefTaggerTooltipStyle(),
+            noSearchTagNames: ["H1", "H2", "H3", "PRE"],
+            noSearchClassNames: ["scripture-ref"],
+            convertHyperlinks: false,
+            tagChapters: false
+          }
+        };
+
+        const script = document.createElement("script");
+        script.id = "reftagger-script";
+        script.async = true;
+        script.src = "https://api.reftagger.com/v2/RefTagger.js";
+        script.onload = () => {
+          refTaggerState = (window.refTagger && typeof window.refTagger.tag === "function")
+            ? "ready"
+            : "unavailable";
+          updateRefTaggerStatus();
+          if (refTaggerState === "ready") tagCurrentDocument();
+        };
+        script.onerror = () => {
+          script.remove();
+          refTaggerState = "unavailable";
+          updateRefTaggerStatus();
+        };
+        document.body.appendChild(script);
+      }
+
+      window.addEventListener("online", () => {
+        if (prefs.reftagger === "on") {
+          if (refTaggerState === "unavailable") refTaggerState = "idle";
+          initRefTagger();
+        } else {
+          updateRefTaggerStatus();
+        }
+      });
+
+      window.addEventListener("offline", () => {
+        updateRefTaggerStatus();
+      });
 
       function readFile(file) {
         if (!file) return;
@@ -1925,16 +2129,36 @@
       settingsPopover.querySelectorAll(".segmented button").forEach(btn => {
         btn.addEventListener("click", () => {
           const key = btn.parentElement.dataset.setting;
+          const prevVal = prefs[key];
           prefs[key] = btn.dataset.value;
           applyPrefs();
           savePrefs();
+
+          if (key === "reftagger" && prevVal !== prefs.reftagger) {
+            if (prefs.reftagger === "on") {
+              initRefTagger();
+            } else {
+              updateRefTaggerStatus();
+              if (currentDoc) {
+                renderDocument(currentDoc.filename, currentDoc.text, false, true);
+              }
+            }
+          } else if (key === "theme" && window.refTagger && window.refTagger.settings) {
+            window.refTagger.settings.tooltipStyle = getRefTaggerTooltipStyle();
+          }
         });
       });
 
       btnResetSettings.addEventListener("click", () => {
+        const wasRefTagger = prefs.reftagger;
         prefs = { ...DEFAULTS };
         applyPrefs();
         savePrefs();
+        if (wasRefTagger !== prefs.reftagger) {
+          if (prefs.reftagger === "on") initRefTagger();
+          else if (currentDoc) renderDocument(currentDoc.filename, currentDoc.text, false, true);
+        }
+        updateRefTaggerStatus();
         showToast("Display settings reset");
       });
 
@@ -1992,9 +2216,12 @@
       // Initialize & restore last opened file if cached
       applyPrefs();
       updateFullscreenUI();
+      updateRefTaggerStatus();
       const lastDoc = loadLastDoc();
       if (lastDoc) {
         renderDocument(lastDoc.filename, lastDoc.content, false);
+      } else if (prefs.reftagger === "on") {
+        initRefTagger();
       }
     })();
   </script>
