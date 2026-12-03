@@ -446,20 +446,38 @@
     }
 
     .toc-header {
-      height: var(--toolbar-height);
-      padding: 0 14px 0 18px;
+      min-height: var(--toolbar-height);
+      padding: 10px 10px 10px 18px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       flex-shrink: 0;
+    }
+
+    .toc-title-wrap {
+      min-width: 0;
+      flex: 1;
     }
 
     .toc-header h2 {
       margin: 0;
       font-size: 15px;
       font-weight: 700;
+      line-height: 1.25;
       color: var(--text);
+      overflow-wrap: break-word;
+    }
+
+    .toc-subtitle {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
     }
 
     #toc-list {
@@ -1012,6 +1030,21 @@
         </svg>
         <span class="btn-label" id="wakelock-label">Awake</span>
       </button>
+
+      <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Toggle fullscreen" aria-pressed="false" title="Toggle fullscreen">
+        <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg id="icon-fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -1055,7 +1088,6 @@
 
     <div class="popover-footer">
       <button id="btn-reset-settings" class="text-link-btn" type="button">Reset Defaults</button>
-      <button id="btn-load-sample-pop" class="text-link-btn" type="button">Sample Lesson</button>
     </div>
   </section>
 
@@ -1063,7 +1095,10 @@
   <div id="toc-backdrop" aria-hidden="true"></div>
   <aside id="toc-drawer" aria-label="Table of Contents">
     <div class="toc-header">
-      <h2>Sections</h2>
+      <div class="toc-title-wrap">
+        <h2 id="toc-filename">Markdown Viewer</h2>
+        <span class="toc-subtitle">Sections</span>
+      </div>
       <button id="btn-toc-close" class="icon-btn" type="button" aria-label="Close Table of Contents">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1079,20 +1114,19 @@
     <section id="landing">
       <h1>Markdown Viewer</h1>
       <p>
-        Open any <code>.md</code> file directly from OneDrive or device storage for clean,
-        scalable podium reading—no cloud sign-in, no local copies, works offline once cached.
+        Open any <code>.md</code> or <code>.txt</code> file directly from OneDrive or device storage for clean,
+        scalable podium reading—no cloud sign-in, works offline once cached.
       </p>
       <div class="landing-actions">
-        <button id="btn-landing-open" class="cta-btn primary" type="button">Open Markdown (.md)</button>
-        <button id="btn-landing-sample" class="cta-btn" type="button">Preview Sample Lesson</button>
+        <button id="btn-landing-open" class="cta-btn primary" type="button">Open File (.md / .txt)</button>
       </div>
-      <div class="landing-hint">Tip: On desktop, you can also drag and drop a <code>.md</code> file anywhere onto this page.</div>
+      <div class="landing-hint">Tip: On desktop, you can also drag and drop a file anywhere onto this page.</div>
     </section>
 
     <article id="content" aria-live="polite"></article>
   </main>
 
-  <div id="drop-overlay">Drop .md file to view</div>
+  <div id="drop-overlay">Drop file to view</div>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1100,82 +1134,10 @@
       "use strict";
 
       /* ========================================================================
-         1. BUILT-IN SAMPLE LESSON (for instant preview & CSS fine-tuning)
-         ======================================================================== */
-      const SAMPLE_FILENAME = "L04 Mk 1.14-20 Kingdom & Calling (Sample).md";
-      const SAMPLE_MARKDOWN = `---
-title: Lesson 4 — The Kingdom Announced & First Disciples
-series: Gospel of Mark
----
-
-# Lesson 4: The Kingdom Announced & First Disciples
-*Mark 1:14–20 | Adult Sunday School — Sample Preview*
-
-## Introduction
-- **Series bridge** — Last week: Jesus' baptism and wilderness testing *(Mk 1:9–13)* proved He is the faithful Son.
-- **Today's tension** — John is silenced in prison, yet Jesus steps into Galilee announcing that God's long-awaited reign has arrived.
-
----
-
-## 1. The Gospel of the Kingdom
-
-> **[Mk 1:14-15]** *Now after John was arrested, Jesus came into Galilee, proclaiming the gospel of God, and saying, "The time is fulfilled, and the kingdom of God is at hand; repent and believe in the gospel."*
-
-### The Arrival of God's Reign
-- **"The time is fulfilled"** — Gr: *kairos* [kigh-ROS], not clock time (*chronos*) but God's decisive appointed moment.
-  - Echoes Daniel 7:13–14 and Isaiah 52:7 (*"good news"* / Gr: *euangelion* [yoo-ahn-GEL-ee-on]).
-  - First-century Roman hearers knew *euangelion* as a royal herald announcing a new emperor's reign.
-- **Two inseparable responses** — *Repent* (turn allegiance away from self) and *believe* (trust the King's promise).
-  - Both verbs are **present imperatives**: ongoing posture of life, not a one-time past event.
-
-### Discussion Question
-- **Question:** If a first-century Galilean heard that God's kingdom was "at hand," what political or military expectations would jump to mind—and how does Jesus' call to *repent and believe* challenge those expectations for us today?
-- **Possible Responses:**
-  - Expecting Rome to be overthrown rather than personal hearts confronted.
-  - Assuming "good news" means comfort instead of surrendering allegiance.
-  - Treating repentance as guilt-feeling rather than turning toward a new King.
-- **Transition:** → Next: watch what immediate, costly allegiance looks like on the shore of Galilee.
-
----
-
-## 2. The Call of the First Four Disciples
-
-> **[Mk 1:16-20]** *Passing alongside the Sea of Galilee, he saw Simon and Andrew the brother of Simon casting a net into the sea, for they were fishermen. And Jesus said to them, "Follow me, and I will make you become fishers of men."*
-
-### Ordinary Men, Extraordinary Summons
-- **Fishing economy in Capernaum** — Simon, Andrew, James, and John were not destitute; Zebedee had *hired servants* *(v. 20)*.
-- **Rabbinic reversal** — Normally students applied to study under a rabbi; here **the Rabbi chooses His disciples**.
-- **"Immediately" (*euthys* [yoo-THOOS])** — Mark's trademark word highlighting the unmistakable authority of Jesus' voice.
-
-| Element | Typical 1st-Century Rabbi | Jesus in Mark 1 |
-| :--- | :--- | :--- |
-| **Initiative** | Student petitions the teacher | Jesus calls personally |
-| **Focus** | Mastering Torah interpretation | Allegiance to His person |
-| **Mission** | Preserving tradition | *Fishers of men* (gathering God's people) |
-
-### Discussion Question
-- **Question:** James and John leave their father and hired servants in the boat. What makes the difference between reckless abandonment of responsibility and faithful obedience to Christ's call?
-- **Possible Responses:**
-  - Jesus' call always aligns with His clear Word, not impulsive whims.
-  - Faithfulness often means reordering priorities inside our current vocation.
-- **Transition:** → Leads to: summarizing how the King's authority reshapes our week.
-
----
-
-## Conclusion & Application
-- **Core takeaway** — The Kingdom arrives wherever Jesus reigns as King, beginning with daily repentance and trust.
-- **Next week** — Mark 1:21–34: Jesus' authority over unclean spirits and disease in Capernaum.
-
-## Teaching Buffer
-> **[Jer 16:16]** *Behold, I am sending for many fishers, declares the LORD, and they shall catch them...*
-
-- **Old Testament background of "fishers of men"** — In Jeremiah 16 and Amos 4:2, "fishing" was a metaphor of divine judgment gathering the nations; Jesus transforms the image into a mission of **rescue and redemption**.
-`;
-
-      /* ========================================================================
-         2. STATE & PERSISTENCE
+         1. STATE & PERSISTENCE
          ======================================================================== */
       const STORAGE_KEY = "md_viewer_prefs_v1";
+      const LAST_DOC_KEY = "md_viewer_last_doc_v1";
       const DEFAULTS = {
         fontSize: 20,
         theme: "light",
@@ -1209,8 +1171,27 @@ series: Gospel of Mark
         } catch (_) { /* ignore storage errors */ }
       }
 
+      function saveLastDoc(filename, content) {
+        try {
+          localStorage.setItem(LAST_DOC_KEY, JSON.stringify({ filename, content }));
+        } catch (_) { /* ignore quota / storage errors */ }
+      }
+
+      function loadLastDoc() {
+        try {
+          const raw = localStorage.getItem(LAST_DOC_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.filename === "string" && typeof parsed.content === "string") {
+              return parsed;
+            }
+          }
+        } catch (_) { /* ignore storage errors */ }
+        return null;
+      }
+
       /* ========================================================================
-         3. DOM REFERENCES
+         2. DOM REFERENCES
          ======================================================================== */
       const rootEl = document.documentElement;
       const toolbar = document.getElementById("toolbar");
@@ -1223,12 +1204,11 @@ series: Gospel of Mark
       const btnTocClose = document.getElementById("btn-toc-close");
       const tocDrawer = document.getElementById("toc-drawer");
       const tocBackdrop = document.getElementById("toc-backdrop");
+      const tocFilenameEl = document.getElementById("toc-filename");
       const tocList = document.getElementById("toc-list");
 
       const btnOpen = document.getElementById("btn-open");
       const btnLandingOpen = document.getElementById("btn-landing-open");
-      const btnLandingSample = document.getElementById("btn-landing-sample");
-      const btnLoadSamplePop = document.getElementById("btn-load-sample-pop");
 
       const btnFontDec = document.getElementById("btn-font-dec");
       const btnFontInc = document.getElementById("btn-font-inc");
@@ -1240,6 +1220,10 @@ series: Gospel of Mark
 
       const btnWakeLock = document.getElementById("btn-wakelock");
       const wakeLockLabel = document.getElementById("wakelock-label");
+
+      const btnFullscreen = document.getElementById("btn-fullscreen");
+      const iconFsEnter = document.getElementById("icon-fs-enter");
+      const iconFsExit = document.getElementById("icon-fs-exit");
 
       const landingEl = document.getElementById("landing");
       const contentEl = document.getElementById("content");
@@ -1738,16 +1722,40 @@ series: Gospel of Mark
       }
 
       /* ========================================================================
-         8. DOCUMENT LOADING
+         8. DOCUMENT LOADING (MARKDOWN + PLAIN TEXT + LAST-FILE RESTORE)
          ======================================================================== */
-      function renderDocument(filename, markdownText) {
+      function renderPlainText(rawText) {
+        const normalized = rawText.replace(/\r\n?/g, "\n").trim();
+        if (!normalized) return "";
+        return normalized
+          .split(/\n{2,}/)
+          .map(block => "<p>" + escapeHtml(block).replace(/\n/g, "<br />") + "</p>")
+          .join("\n");
+      }
+
+      function stripExtension(filename) {
+        const base = filename.split(/[\\/]/).pop() || filename;
+        return base.replace(/\.[^/.]+$/, "");
+      }
+
+      function renderDocument(filename, text, persist = true) {
         hasDocument = true;
-        const cleanTitle = filename.replace(/\.(md|markdown|txt)$/i, "");
+        const cleanTitle = stripExtension(filename);
         docTitleEl.textContent = cleanTitle;
+        tocFilenameEl.textContent = cleanTitle;
         document.title = cleanTitle + " — Markdown Viewer";
 
-        contentEl.innerHTML = parseMarkdown(markdownText);
-        enhanceLessonMarkup(contentEl);
+        const isPlainText = /\.txt$/i.test(filename);
+        if (isPlainText) {
+          contentEl.innerHTML = renderPlainText(text);
+        } else {
+          contentEl.innerHTML = parseMarkdown(text);
+          enhanceLessonMarkup(contentEl);
+        }
+
+        if (persist) {
+          saveLastDoc(filename, text);
+        }
 
         landingEl.style.display = "none";
         contentEl.classList.add("visible");
@@ -1762,13 +1770,52 @@ series: Gospel of Mark
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          renderDocument(file.name, String(reader.result || ""));
-          showToast("Opened " + file.name);
+          renderDocument(file.name, String(reader.result || ""), true);
+          showToast("Opened " + stripExtension(file.name));
         };
         reader.onerror = () => {
           showToast("Could not read file.");
         };
         reader.readAsText(file);
+      }
+
+      /* ========================================================================
+         9. FULLSCREEN TOGGLE
+         ======================================================================== */
+      function isFullscreen() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function updateFullscreenUI() {
+        const active = isFullscreen();
+        btnFullscreen.classList.toggle("active", active);
+        btnFullscreen.setAttribute("aria-pressed", String(active));
+        btnFullscreen.title = active ? "Exit fullscreen" : "Enter fullscreen";
+        iconFsEnter.style.display = active ? "none" : "block";
+        iconFsExit.style.display = active ? "block" : "none";
+      }
+
+      async function toggleFullscreen() {
+        const docEl = document.documentElement;
+        try {
+          if (isFullscreen()) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          } else {
+            if (docEl.requestFullscreen) await docEl.requestFullscreen();
+            else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+            else showToast("Fullscreen not supported in this browser");
+          }
+        } catch (_) {
+          showToast("Fullscreen unavailable here");
+        }
+      }
+
+      document.addEventListener("fullscreenchange", updateFullscreenUI);
+      document.addEventListener("webkitfullscreenchange", updateFullscreenUI);
+
+      if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
+        btnFullscreen.style.display = "none";
       }
 
       /* ========================================================================
@@ -1856,14 +1903,7 @@ series: Gospel of Mark
         fileInput.value = ""; // allow re-opening the same file after edits
       });
 
-      btnLandingSample.addEventListener("click", () => {
-        renderDocument(SAMPLE_FILENAME, SAMPLE_MARKDOWN);
-      });
-
-      btnLoadSamplePop.addEventListener("click", () => {
-        closeSettings();
-        renderDocument(SAMPLE_FILENAME, SAMPLE_MARKDOWN);
-      });
+      btnFullscreen.addEventListener("click", toggleFullscreen);
 
       btnFontDec.addEventListener("click", () => {
         prefs.fontSize = Math.max(MIN_FONT, prefs.fontSize - FONT_STEP);
@@ -1949,8 +1989,13 @@ series: Gospel of Mark
         if (file) readFile(file);
       });
 
-      // Initialize
+      // Initialize & restore last opened file if cached
       applyPrefs();
+      updateFullscreenUI();
+      const lastDoc = loadLastDoc();
+      if (lastDoc) {
+        renderDocument(lastDoc.filename, lastDoc.content, false);
+      }
     })();
   </script>
 </body>
