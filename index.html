@@ -1113,6 +1113,18 @@
         page-break-after: avoid;
       }
 
+      #content hr:has(+ .teaching-buffer-heading) {
+        display: none;
+      }
+
+      #content .teaching-buffer-heading {
+        break-before: page;
+        page-break-before: always;
+        margin-top: 0;
+        padding-top: 0;
+        border-top: none;
+      }
+
       #content blockquote.scripture-cue,
       #content .discussion-block,
       #content pre,
