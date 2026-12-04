@@ -1139,7 +1139,7 @@
   <input id="file-input" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
 
   <!-- Top Auto-Hiding Toolbar -->
-  <header id="toolbar" role="banner">
+  <header id="toolbar" class="no-reftagger" role="banner">
     <div class="toolbar-group">
       <button id="btn-toc" class="icon-btn" type="button" aria-label="Table of Contents" title="Table of Contents" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -1148,7 +1148,7 @@
           <line x1="4" y1="18" x2="18" y2="18"></line>
         </svg>
       </button>
-      <span id="doc-title">Markdown Viewer</span>
+      <span id="doc-title" class="no-reftagger">Markdown Viewer</span>
     </div>
 
     <div class="toolbar-group">
@@ -1209,7 +1209,7 @@
   </header>
 
   <!-- Display Settings Popover -->
-  <section id="settings-popover" role="dialog" aria-label="Display settings">
+  <section id="settings-popover" class="no-reftagger" role="dialog" aria-label="Display settings">
     <div class="setting-row">
       <span class="setting-label">Theme</span>
       <div class="segmented" data-setting="theme">
@@ -1264,10 +1264,10 @@
 
   <!-- Collapsible Table of Contents Drawer -->
   <div id="toc-backdrop" aria-hidden="true"></div>
-  <aside id="toc-drawer" aria-label="Table of Contents">
+  <aside id="toc-drawer" class="no-reftagger" aria-label="Table of Contents">
     <div class="toc-header">
       <div class="toc-title-wrap">
-        <h2 id="toc-filename">Markdown Viewer</h2>
+        <h2 id="toc-filename" class="no-reftagger">Markdown Viewer</h2>
         <span id="toc-meta" class="toc-meta"></span>
         <span class="toc-subtitle">Sections</span>
       </div>
@@ -1278,12 +1278,12 @@
         </svg>
       </button>
     </div>
-    <ul id="toc-list"></ul>
+    <ul id="toc-list" class="no-reftagger"></ul>
   </aside>
 
   <!-- Main Content Area -->
   <main id="main-container">
-    <section id="landing">
+    <section id="landing" class="no-reftagger">
       <h1>Markdown Viewer</h1>
       <p>
         Open any <code>.md</code> or <code>.txt</code> file directly from OneDrive or device storage for clean,
@@ -1878,6 +1878,11 @@
             h.appendChild(badge);
           }
         });
+
+        // E. Mark headings (H1-H3) and code blocks so RefTagger skips them:
+        container.querySelectorAll("h1, h2, h3, pre").forEach(el => {
+          el.classList.add("no-reftagger");
+        });
       }
 
       /* ========================================================================
@@ -2086,6 +2091,16 @@
         }
       }
 
+      function stripExcludedRefTags() {
+        const excluded = document.querySelectorAll(
+          "#toolbar a.rtBibleRef, #toc-drawer a.rtBibleRef, #settings-popover a.rtBibleRef, #landing a.rtBibleRef, #content h1 a.rtBibleRef, #content h2 a.rtBibleRef, #content h3 a.rtBibleRef, #content pre a.rtBibleRef, .scripture-ref a.rtBibleRef"
+        );
+        excluded.forEach(a => {
+          const textNode = document.createTextNode(a.textContent || "");
+          if (a.parentNode) a.parentNode.replaceChild(textNode, a);
+        });
+      }
+
       function tagCurrentDocument() {
         if (!hasDocument || prefs.reftagger !== "on" || !navigator.onLine) return;
         if (!window.refTagger || typeof window.refTagger.tag !== "function") return;
@@ -2094,6 +2109,7 @@
             window.refTagger.settings.tooltipStyle = getRefTaggerTooltipStyle();
           }
           window.refTagger.tag(contentEl);
+          stripExcludedRefTags();
         } catch (_) { /* fail silently */ }
       }
 
@@ -2125,8 +2141,8 @@
           settings: {
             bibleVersion: "ESV",
             tooltipStyle: getRefTaggerTooltipStyle(),
-            noSearchTagNames: ["H1", "H2", "H3", "PRE"],
-            noSearchClassNames: ["scripture-ref"],
+            noSearchTagNames: ["h1", "h2", "h3", "pre", "H1", "H2", "H3", "PRE"],
+            noSearchClassNames: ["scripture-ref", "no-reftagger"],
             convertHyperlinks: false,
             tagChapters: false,
             customStyle: {
@@ -2145,7 +2161,12 @@
             ? "ready"
             : "unavailable";
           updateRefTaggerStatus();
-          if (refTaggerState === "ready") tagCurrentDocument();
+          if (refTaggerState === "ready") {
+            tagCurrentDocument();
+            // RefTagger's initial auto-scan can run asynchronously on document.body
+            setTimeout(stripExcludedRefTags, 250);
+            setTimeout(stripExcludedRefTags, 1000);
+          }
         };
         script.onerror = () => {
           script.remove();
@@ -2219,11 +2240,15 @@
         fileInput.click();
       }
 
+      let isCheckingHandle = false;
+
       async function refreshFromHandle(interactive = true) {
         if (!currentFileHandle) {
           if (interactive) openFilePicker();
           return;
         }
+        if (isCheckingHandle && !interactive) return;
+        isCheckingHandle = true;
         try {
           if (typeof currentFileHandle.queryPermission === "function") {
             let perm = await currentFileHandle.queryPermission({ mode: "read" });
@@ -2266,6 +2291,8 @@
             showToast("File link expired — choose file to reopen");
             openFilePicker();
           }
+        } finally {
+          isCheckingHandle = false;
         }
       }
 
@@ -2353,6 +2380,21 @@
           if (currentFileHandle) refreshFromHandle(false);
         }
       });
+
+      window.addEventListener("focus", () => {
+        if (currentFileHandle) refreshFromHandle(false);
+      });
+
+      // Lightweight periodic check while tab is visible (catches delayed OneDrive syncs & multi-monitor edits)
+      setInterval(() => {
+        if (
+          document.visibilityState === "visible" &&
+          currentFileHandle &&
+          !btnRefresh.classList.contains("has-update")
+        ) {
+          refreshFromHandle(false);
+        }
+      }, 10000);
 
       /* ========================================================================
          10. SCROLL PROGRESS & AUTO-HIDING TOOLBAR
