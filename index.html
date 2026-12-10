@@ -266,6 +266,134 @@
       border-color: var(--accent);
     }
 
+    .open-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+    }
+
+    .open-group #btn-open {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    .open-group #btn-mru {
+      min-width: 30px;
+      padding: 0 6px;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+
+    #mru-popover {
+      position: fixed;
+      top: calc(var(--toolbar-height) + 8px);
+      right: 12px;
+      width: 320px;
+      max-width: calc(100vw - 24px);
+      max-height: 70vh;
+      overflow-y: auto;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow);
+      padding: 8px;
+      z-index: 116;
+      display: none;
+      font-family: var(--font-sans);
+    }
+
+    #mru-popover.open {
+      display: block;
+    }
+
+    .mru-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+
+    .mru-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .mru-item-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mru-item-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .mru-item-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mru-item-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .mru-empty {
+      padding: 12px 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .landing-mru {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      text-align: left;
+      display: none;
+    }
+
+    .landing-mru.visible {
+      display: block;
+    }
+
+    .landing-mru-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 8px 4px;
+    }
+
+    /* Embedded desktop mode (?embedded=1) */
+    body.embedded-mode #btn-open,
+    body.embedded-mode #btn-mru,
+    body.embedded-mode #mru-popover,
+    body.embedded-mode #btn-refresh,
+    body.embedded-mode #btn-wakelock,
+    body.embedded-mode #btn-fullscreen,
+    body.embedded-mode #landing .landing-actions,
+    body.embedded-mode #landing .landing-hint,
+    body.embedded-mode #landing-mru {
+      display: none !important;
+    }
+
     #btn-refresh {
       position: relative;
     }
@@ -938,6 +1066,39 @@
       font-size: 0.82em;
     }
 
+    /* Images */
+    #content img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 1.1em auto;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Mermaid Diagrams */
+    #content .mermaid-wrap {
+      margin: 1.25em 0;
+      padding: 0.75em;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    #content .mermaid-wrap svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    #content .mermaid-wrap pre.mermaid-fallback {
+      margin: 0;
+      text-align: left;
+      border: none;
+      background: transparent;
+      padding: 0.35em 0.5em;
+    }
+
     /* Tables */
     #content .table-wrap {
       overflow-x: auto;
@@ -1073,11 +1234,22 @@
        9. PRINT STYLES
        Excludes UI chrome (toolbar, drawers, popovers) and optimizes page breaks.
        ========================================================================== */
+    @page {
+      margin: 0.7in 0.7in 0.85in 0.7in;
+      @bottom-center {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size: 9pt;
+        color: #5a5e6b;
+      }
+    }
+
     @media print {
       #toolbar,
       #progress-bar,
       #toolbar-reveal-zone,
       #settings-popover,
+      #mru-popover,
       #toc-drawer,
       #toc-backdrop,
       #drop-overlay,
@@ -1108,9 +1280,14 @@
         color: #111111 !important;
       }
 
-      #content h1, #content h2, #content h3, #content h4 {
+      #content h1, #content h2, #content h3, #content h4, #content h5, #content h6 {
         break-after: avoid;
         page-break-after: avoid;
+      }
+
+      #content p, #content li {
+        orphans: 3;
+        widows: 3;
       }
 
       #content hr:has(+ .teaching-buffer-heading) {
@@ -1128,9 +1305,20 @@
       #content blockquote.scripture-cue,
       #content .discussion-block,
       #content pre,
-      #content .table-wrap {
+      #content .table-wrap,
+      #content img,
+      #content .mermaid-wrap {
         break-inside: avoid;
         page-break-inside: avoid;
+      }
+
+      #content img {
+        max-width: 100%;
+      }
+
+      #content .mermaid-wrap {
+        background: #ffffff !important;
+        border-color: #d0d4dc !important;
       }
 
       #content blockquote.scripture-cue,
@@ -1164,12 +1352,19 @@
     </div>
 
     <div class="toolbar-group">
-      <button id="btn-open" class="icon-btn primary" type="button" title="Open a Markdown file">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        </svg>
-        <span class="btn-label">Open</span>
-      </button>
+      <div class="open-group">
+        <button id="btn-open" class="icon-btn primary" type="button" title="Open a Markdown file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span class="btn-label">Open</span>
+        </button>
+        <button id="btn-mru" class="icon-btn primary" type="button" aria-label="Recent files" aria-expanded="false" title="Recent files">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+      </div>
 
       <button id="btn-refresh" class="icon-btn" type="button" aria-label="Check for newer version and reload" title="Check for newer version & reload" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1219,6 +1414,15 @@
       </button>
     </div>
   </header>
+
+  <!-- Recent Files Popover -->
+  <section id="mru-popover" class="no-reftagger" role="dialog" aria-label="Recent files">
+    <div class="mru-header">
+      <span class="setting-label" style="margin-bottom:0;">Recent Files</span>
+      <button id="btn-clear-mru" class="text-link-btn" type="button">Clear</button>
+    </div>
+    <ul id="mru-list" class="mru-list"></ul>
+  </section>
 
   <!-- Display Settings Popover -->
   <section id="settings-popover" class="no-reftagger" role="dialog" aria-label="Display settings">
@@ -1305,6 +1509,10 @@
         <button id="btn-landing-open" class="cta-btn primary" type="button">Open File (.md / .txt)</button>
       </div>
       <div class="landing-hint">Tip: On desktop, you can also drag and drop a file anywhere onto this page.</div>
+      <div id="landing-mru" class="landing-mru">
+        <div class="landing-mru-title">Recent Files</div>
+        <ul id="landing-mru-list" class="mru-list"></ul>
+      </div>
     </section>
 
     <article id="content" aria-live="polite"></article>
@@ -1325,6 +1533,12 @@
       const HANDLE_DB_NAME = "md_viewer_db_v1";
       const HANDLE_STORE = "handles";
       const HANDLE_KEY = "lastFileHandle";
+      const MRU_KEY = "mruList";
+      const MAX_MRU = 12;
+      const IS_EMBEDDED = new URLSearchParams(window.location.search).get("embedded") === "1";
+      if (IS_EMBEDDED) {
+        document.body.classList.add("embedded-mode");
+      }
       const DEFAULTS = {
         fontSize: 20,
         theme: "light",
@@ -1343,7 +1557,10 @@
       let hasDocument = false;
       let currentDoc = null;
       let currentFileHandle = null;
+      let mruList = [];
       let refTaggerState = "idle";
+      let mermaidState = "idle";
+      let mermaidRenderSeq = 0;
       let tocObserver = null;
       let lastScrollY = window.scrollY;
       let toastTimer = null;
@@ -1438,6 +1655,67 @@
         } catch (_) { /* ignore storage errors */ }
       }
 
+      async function loadMruList() {
+        try {
+          const db = await openHandleDB();
+          const list = await new Promise((resolve, reject) => {
+            const tx = db.transaction(HANDLE_STORE, "readonly");
+            const req = tx.objectStore(HANDLE_STORE).get(MRU_KEY);
+            req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          return list;
+        } catch (_) {
+          return [];
+        }
+      }
+
+      async function saveMruList(list) {
+        try {
+          const db = await openHandleDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(HANDLE_STORE, "readwrite");
+            tx.objectStore(HANDLE_STORE).put(list, MRU_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch (_) { /* ignore storage errors */ }
+      }
+
+      async function addMruEntry(name, handle, lastModified = null) {
+        if (IS_EMBEDDED || !handle) return;
+        const filtered = [];
+        for (const item of mruList) {
+          let same = false;
+          if (item.handle && typeof item.handle.isSameEntry === "function") {
+            try {
+              same = await item.handle.isSameEntry(handle);
+            } catch (_) {
+              same = item.name === name;
+            }
+          } else {
+            same = item.name === name;
+          }
+          if (!same) filtered.push(item);
+        }
+        mruList = [
+          { name, handle, lastOpened: Date.now(), lastModified },
+          ...filtered
+        ].slice(0, MAX_MRU);
+        renderMruUI();
+        await saveMruList(mruList);
+      }
+
+      async function clearMruList() {
+        mruList = [];
+        renderMruUI();
+        await saveMruList([]);
+        closeMru();
+        showToast("Recent files cleared");
+      }
+
       /* ========================================================================
          2. DOM REFERENCES
          ======================================================================== */
@@ -1457,8 +1735,14 @@
       const tocList = document.getElementById("toc-list");
 
       const btnOpen = document.getElementById("btn-open");
+      const btnMru = document.getElementById("btn-mru");
+      const mruPopover = document.getElementById("mru-popover");
+      const mruListEl = document.getElementById("mru-list");
+      const btnClearMru = document.getElementById("btn-clear-mru");
       const btnRefresh = document.getElementById("btn-refresh");
       const btnLandingOpen = document.getElementById("btn-landing-open");
+      const landingMruEl = document.getElementById("landing-mru");
+      const landingMruListEl = document.getElementById("landing-mru-list");
 
       const btnFontDec = document.getElementById("btn-font-dec");
       const btnFontInc = document.getElementById("btn-font-inc");
@@ -1545,6 +1829,15 @@
         return "#";
       }
 
+      function sanitizeImageUrl(url) {
+        let trimmed = url.trim();
+        if (trimmed.startsWith("<") && trimmed.endsWith(">")) {
+          trimmed = trimmed.slice(1, -1).trim();
+        }
+        if (/^(javascript:|vbscript:|data:(?!image\/))/i.test(trimmed)) return "";
+        return escapeHtml(trimmed);
+      }
+
       function parseInline(text) {
         const codeSpans = [];
         // 1. Protect inline code spans
@@ -1564,6 +1857,15 @@
           const idx = escapes.length;
           escapes.push(ch);
           return "\u0000ESC" + idx + "\u0000";
+        });
+
+        // 3b. Images: ![alt](url) or ![alt](<url with spaces>) with optional "title"
+        out = out.replace(/!\[([^\]]*)\]\((&lt;[^&gt;]+&gt;|[^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, rawUrl, title) => {
+          const decodedUrl = rawUrl.replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+          const safe = sanitizeImageUrl(decodedUrl);
+          if (!safe) return alt;
+          const titleAttr = title ? ` title="${title}"` : "";
+          return `<img src="${safe}" alt="${alt}"${titleAttr} loading="lazy" />`;
         });
 
         // 4. Links: [label](url)
@@ -1648,8 +1950,13 @@
               i++;
             }
             if (i < lines.length) i++; // consume closing ```
-            const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
-            html.push(`<pre><code${langClass}>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+            const codeText = codeLines.join("\n");
+            if (lang && lang.toLowerCase() === "mermaid") {
+              html.push(`<div class="mermaid-wrap no-reftagger" data-mermaid-src="${escapeHtml(codeText)}"><pre class="mermaid-fallback"><code>${escapeHtml(codeText)}</code></pre></div>`);
+            } else {
+              const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
+              html.push(`<pre><code${langClass}>${escapeHtml(codeText)}</code></pre>`);
+            }
             continue;
           }
 
@@ -1952,6 +2259,7 @@
 
       function openToc() {
         closeSettings();
+        closeMru();
         showToolbar();
         tocDrawer.classList.add("open");
         tocBackdrop.classList.add("open");
@@ -1968,6 +2276,7 @@
         btnSettings.classList.toggle("active", isOpen);
         if (isOpen) {
           closeToc();
+          closeMru();
           showToolbar();
         }
       }
@@ -1976,6 +2285,102 @@
         settingsPopover.classList.remove("open");
         btnSettings.setAttribute("aria-expanded", "false");
         btnSettings.classList.remove("active");
+      }
+
+      function toggleMru() {
+        if (!mruPopover) return;
+        const isOpen = mruPopover.classList.toggle("open");
+        btnMru.setAttribute("aria-expanded", String(isOpen));
+        btnMru.classList.toggle("active", isOpen);
+        if (isOpen) {
+          closeSettings();
+          closeToc();
+          showToolbar();
+        }
+      }
+
+      function closeMru() {
+        if (!mruPopover) return;
+        mruPopover.classList.remove("open");
+        if (btnMru) {
+          btnMru.setAttribute("aria-expanded", "false");
+          btnMru.classList.remove("active");
+        }
+      }
+
+      function formatShortDate(ts) {
+        if (!ts || !Number.isFinite(ts)) return "";
+        try {
+          return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function buildMruItems(targetListEl) {
+        if (!targetListEl) return;
+        targetListEl.innerHTML = "";
+        if (!mruList.length) {
+          targetListEl.innerHTML = '<li class="mru-empty">No recent files yet.</li>';
+          return;
+        }
+        mruList.forEach((entry, idx) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "mru-item-btn";
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "mru-item-name";
+          nameSpan.textContent = stripExtension(entry.name);
+          const metaSpan = document.createElement("span");
+          metaSpan.className = "mru-item-meta";
+          const openedStr = formatShortDate(entry.lastOpened);
+          metaSpan.textContent = openedStr ? `${entry.name} · ${openedStr}` : entry.name;
+          btn.appendChild(nameSpan);
+          btn.appendChild(metaSpan);
+          btn.addEventListener("click", () => openMruEntry(idx));
+          li.appendChild(btn);
+          targetListEl.appendChild(li);
+        });
+      }
+
+      function renderMruUI() {
+        if (IS_EMBEDDED) return;
+        buildMruItems(mruListEl);
+        if (landingMruEl && landingMruListEl) {
+          if (mruList.length > 0) {
+            buildMruItems(landingMruListEl);
+            landingMruEl.classList.add("visible");
+          } else {
+            landingMruEl.classList.remove("visible");
+          }
+        }
+      }
+
+      async function openMruEntry(index) {
+        const entry = mruList[index];
+        if (!entry || !entry.handle) return;
+        closeMru();
+        try {
+          const handle = entry.handle;
+          if (typeof handle.queryPermission === "function") {
+            let perm = await handle.queryPermission({ mode: "read" });
+            if (perm !== "granted") {
+              perm = await handle.requestPermission({ mode: "read" });
+              if (perm !== "granted") {
+                showToast("Permission needed to open " + entry.name);
+                return;
+              }
+            }
+          }
+          const file = await handle.getFile();
+          readFile(file, handle);
+        } catch (_) {
+          showToast("Could not reopen " + entry.name + " — removing from recent");
+          mruList = mruList.filter((_, i) => i !== index);
+          renderMruUI();
+          await saveMruList(mruList);
+        }
       }
 
       /* ========================================================================
@@ -2064,10 +2469,97 @@
           initRefTagger();
         }
 
+        renderMermaidDiagrams(contentEl);
+
         window.scrollTo({ top: savedScroll, behavior: "instant" });
         updateProgress();
         if (!preserveScroll) showToolbar();
       }
+
+      /* ========================================================================
+         8a. LAZY-LOADED MERMAID DIAGRAMS
+         ======================================================================== */
+      function loadMermaidLibrary() {
+        if (window.mermaid && typeof window.mermaid.render === "function") {
+          mermaidState = "ready";
+          return Promise.resolve(true);
+        }
+        if (mermaidState === "unavailable" || !navigator.onLine) {
+          return Promise.resolve(false);
+        }
+        if (loadMermaidLibrary._promise) {
+          return loadMermaidLibrary._promise;
+        }
+        mermaidState = "loading";
+        loadMermaidLibrary._promise = new Promise(resolve => {
+          const script = document.createElement("script");
+          script.id = "mermaid-script";
+          script.async = true;
+          script.src = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+          script.onload = () => {
+            if (window.mermaid && typeof window.mermaid.render === "function") {
+              mermaidState = "ready";
+              resolve(true);
+            } else {
+              mermaidState = "unavailable";
+              resolve(false);
+            }
+          };
+          script.onerror = () => {
+            script.remove();
+            mermaidState = "unavailable";
+            loadMermaidLibrary._promise = null;
+            resolve(false);
+          };
+          document.head.appendChild(script);
+        });
+        return loadMermaidLibrary._promise;
+      }
+
+      async function renderMermaidDiagrams(container, forceLight = false) {
+        const blocks = Array.from(container.querySelectorAll(".mermaid-wrap"));
+        if (blocks.length === 0) return;
+
+        const ok = await loadMermaidLibrary();
+        if (!ok || !window.mermaid) return;
+
+        const theme = (!forceLight && prefs.theme === "dark") ? "dark" : "default";
+        try {
+          window.mermaid.initialize({
+            startOnLoad: false,
+            theme,
+            securityLevel: "loose"
+          });
+        } catch (_) {
+          return;
+        }
+
+        for (const wrap of blocks) {
+          const src = wrap.getAttribute("data-mermaid-src") || "";
+          if (!src.trim()) continue;
+          const id = "mermaid-svg-" + (++mermaidRenderSeq);
+          try {
+            const result = await window.mermaid.render(id, src);
+            if (result && result.svg) {
+              wrap.innerHTML = result.svg;
+            }
+          } catch (_) {
+            wrap.innerHTML = `<pre class="mermaid-fallback"><code>${escapeHtml(src)}</code></pre>`;
+          }
+        }
+      }
+
+      window.addEventListener("beforeprint", () => {
+        if (hasDocument && prefs.theme === "dark") {
+          renderMermaidDiagrams(contentEl, true);
+        }
+      });
+
+      window.addEventListener("afterprint", () => {
+        if (hasDocument && prefs.theme === "dark") {
+          renderMermaidDiagrams(contentEl, false);
+        }
+      });
 
       /* ========================================================================
          8b. LOGOS REFTAGGER (ESV TOOLTIPS — GRACEFUL ONLINE ENHANCEMENT)
@@ -2207,6 +2699,7 @@
         if (handle) {
           currentFileHandle = handle;
           saveFileHandle(handle);
+          addMruEntry(file.name, handle, file.lastModified || null);
         } else {
           currentFileHandle = null;
           clearFileHandle();
@@ -2227,26 +2720,42 @@
 
       async function openFilePicker() {
         if (typeof window.showOpenFilePicker === "function") {
-          try {
-            const [handle] = await window.showOpenFilePicker({
-              multiple: false,
-              types: [
-                {
-                  description: "Markdown & Text Files",
-                  accept: {
-                    "text/markdown": [".md", ".markdown"],
-                    "text/plain": [".txt"]
-                  }
+          const pickerOpts = {
+            multiple: false,
+            types: [
+              {
+                description: "Markdown & Text Files",
+                accept: {
+                  "text/markdown": [".md", ".markdown"],
+                  "text/plain": [".txt"]
                 }
-              ],
-              excludeAcceptAllOption: false
-            });
+              }
+            ],
+            excludeAcceptAllOption: false
+          };
+          if (currentFileHandle) {
+            pickerOpts.startIn = currentFileHandle;
+          }
+          try {
+            const [handle] = await window.showOpenFilePicker(pickerOpts);
             if (!handle) return;
             const file = await handle.getFile();
             readFile(file, handle);
             return;
           } catch (err) {
             if (err && err.name === "AbortError") return;
+            if (pickerOpts.startIn) {
+              try {
+                delete pickerOpts.startIn;
+                const [handle] = await window.showOpenFilePicker(pickerOpts);
+                if (!handle) return;
+                const file = await handle.getFile();
+                readFile(file, handle);
+                return;
+              } catch (err2) {
+                if (err2 && err2.name === "AbortError") return;
+              }
+            }
             // Fall through to standard file input on unsupported/restricted environments
           }
         }
@@ -2442,6 +2951,11 @@
          11. EVENT LISTENERS
          ======================================================================== */
       btnOpen.addEventListener("click", () => openFilePicker());
+      btnMru.addEventListener("click", e => {
+        e.stopPropagation();
+        toggleMru();
+      });
+      btnClearMru.addEventListener("click", () => clearMruList());
       btnLandingOpen.addEventListener("click", () => openFilePicker());
       btnRefresh.addEventListener("click", () => refreshFromHandle(true));
       fileInput.addEventListener("change", e => {
@@ -2486,8 +3000,13 @@
                 renderDocument(currentDoc.filename, currentDoc.text, false, true);
               }
             }
-          } else if (key === "theme" && window.refTagger && window.refTagger.settings) {
-            window.refTagger.settings.tooltipStyle = getRefTaggerTooltipStyle();
+          } else if (key === "theme") {
+            if (window.refTagger && window.refTagger.settings) {
+              window.refTagger.settings.tooltipStyle = getRefTaggerTooltipStyle();
+            }
+            if (hasDocument) {
+              renderMermaidDiagrams(contentEl);
+            }
           }
         });
       });
@@ -2525,65 +3044,134 @@
             !btnSettings.contains(e.target)) {
           closeSettings();
         }
+        if (mruPopover.classList.contains("open") &&
+            !mruPopover.contains(e.target) &&
+            !btnMru.contains(e.target)) {
+          closeMru();
+        }
       });
 
       document.addEventListener("keydown", e => {
         if (e.key === "Escape") {
           closeSettings();
+          closeMru();
           closeToc();
         }
       });
 
-      // Desktop Drag & Drop
-      let dragDepth = 0;
-      window.addEventListener("dragenter", e => {
-        e.preventDefault();
-        dragDepth++;
-        dropOverlay.classList.add("active");
-      });
-      window.addEventListener("dragover", e => {
-        e.preventDefault();
-      });
-      window.addEventListener("dragleave", () => {
-        dragDepth = Math.max(0, dragDepth - 1);
-        if (dragDepth === 0) dropOverlay.classList.remove("active");
-      });
-      window.addEventListener("drop", async e => {
-        e.preventDefault();
-        dragDepth = 0;
-        dropOverlay.classList.remove("active");
-        const item = e.dataTransfer && e.dataTransfer.items && e.dataTransfer.items[0];
-        if (item && typeof item.getAsFileSystemHandle === "function") {
-          try {
-            const handle = await item.getAsFileSystemHandle();
-            if (handle && handle.kind === "file") {
-              const file = await handle.getFile();
-              readFile(file, handle);
-              return;
+      // Desktop Drag & Drop (disabled in embedded mode so Qt handles file drops)
+      if (!IS_EMBEDDED) {
+        let dragDepth = 0;
+        window.addEventListener("dragenter", e => {
+          e.preventDefault();
+          dragDepth++;
+          dropOverlay.classList.add("active");
+        });
+        window.addEventListener("dragover", e => {
+          e.preventDefault();
+        });
+        window.addEventListener("dragleave", () => {
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) dropOverlay.classList.remove("active");
+        });
+        window.addEventListener("drop", async e => {
+          e.preventDefault();
+          dragDepth = 0;
+          dropOverlay.classList.remove("active");
+          const item = e.dataTransfer && e.dataTransfer.items && e.dataTransfer.items[0];
+          if (item && typeof item.getAsFileSystemHandle === "function") {
+            try {
+              const handle = await item.getAsFileSystemHandle();
+              if (handle && handle.kind === "file") {
+                const file = await handle.getFile();
+                readFile(file, handle);
+                return;
+              }
+            } catch (_) { /* fall back to standard DataTransfer file */ }
+          }
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) readFile(file, null);
+        });
+      }
+
+      // Embedded Desktop Host API (?embedded=1)
+      window.mdViewerApp = {
+        setDocument(filename, text, baseHref = "", preserveScroll = true) {
+          let baseEl = document.getElementById("doc-base");
+          if (baseHref) {
+            if (!baseEl) {
+              baseEl = document.createElement("base");
+              baseEl.id = "doc-base";
+              document.head.appendChild(baseEl);
             }
-          } catch (_) { /* fall back to standard DataTransfer file */ }
+            baseEl.href = baseHref;
+          } else if (baseEl) {
+            baseEl.remove();
+          }
+          renderDocument(filename || "Untitled.md", String(text || ""), false, preserveScroll, null);
+        },
+        clearDocument() {
+          hasDocument = false;
+          currentDoc = null;
+          contentEl.innerHTML = "";
+          contentEl.classList.remove("visible");
+          landingEl.style.display = "";
+          docTitleEl.textContent = "Markdown Viewer";
+          tocFilenameEl.textContent = "Markdown Viewer";
+          tocMetaEl.textContent = "";
+          tocList.innerHTML = "";
+          btnToc.disabled = true;
+          document.title = "Markdown Viewer";
+          progressBar.style.width = "0%";
+        },
+        setTheme(theme) {
+          if (theme === "light" || theme === "sepia" || theme === "dark") {
+            prefs.theme = theme;
+            applyPrefs();
+            savePrefs();
+            if (hasDocument) renderMermaidDiagrams(contentEl);
+          }
+        },
+        getTheme() {
+          return prefs.theme;
+        },
+        prepareForPrint() {
+          if (hasDocument && prefs.theme === "dark") {
+            return renderMermaidDiagrams(contentEl, true);
+          }
+          return Promise.resolve();
         }
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) readFile(file, null);
-      });
+      };
 
       // Initialize & restore last opened file if cached
       applyPrefs();
       updateFullscreenUI();
       updateRefTaggerStatus();
-      const lastDoc = loadLastDoc();
-      if (lastDoc) {
-        renderDocument(lastDoc.filename, lastDoc.content, false, false, lastDoc.lastModified || null);
-      } else if (prefs.reftagger === "on") {
-        initRefTagger();
-      }
-      loadFileHandle().then(handle => {
-        if (handle) {
-          currentFileHandle = handle;
-          updateRefreshUI();
-          refreshFromHandle(false);
+      if (IS_EMBEDDED) {
+        const landingTitle = landingEl.querySelector("h1");
+        const landingDesc = landingEl.querySelector("p");
+        if (landingTitle) landingTitle.textContent = "Live Preview";
+        if (landingDesc) landingDesc.textContent = "Start typing in the editor or open a Markdown file to preview it here.";
+        if (prefs.reftagger === "on") initRefTagger();
+      } else {
+        loadMruList().then(list => {
+          mruList = list;
+          renderMruUI();
+        });
+        const lastDoc = loadLastDoc();
+        if (lastDoc) {
+          renderDocument(lastDoc.filename, lastDoc.content, false, false, lastDoc.lastModified || null);
+        } else if (prefs.reftagger === "on") {
+          initRefTagger();
         }
-      });
+        loadFileHandle().then(handle => {
+          if (handle) {
+            currentFileHandle = handle;
+            updateRefreshUI();
+            refreshFromHandle(false);
+          }
+        });
+      }
     })();
   </script>
 </body>
