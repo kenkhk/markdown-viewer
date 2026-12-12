@@ -1847,9 +1847,10 @@
           return "\u0000CODE" + idx + "\u0000";
         });
 
-        // 2. Escape remaining raw HTML (allow explicit <br> / <br /> line breaks, e.g. in tables)
+        // 2. Escape remaining raw HTML (allow explicit <br> / <br /> line breaks and &nbsp;/&ensp;/&emsp; spacing entities)
         out = escapeHtml(out);
         out = out.replace(/&lt;br\s*\/?&gt;/gi, "<br />");
+        out = out.replace(/&amp;(nbsp|ensp|emsp);/gi, (_, ent) => `&${ent.toLowerCase()};`);
 
         // 3. Handle backslash escapes for common markdown punctuation
         const escapes = [];
