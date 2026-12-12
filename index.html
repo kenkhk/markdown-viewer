@@ -1940,7 +1940,7 @@
           }
 
           // Fenced code block (```)
-          const fenceMatch = line.match(/^\s*```(\w*)\s*$/);
+          const fenceMatch = line.match(/^\s*```([^\s`]*).*$/);
           if (fenceMatch) {
             const lang = fenceMatch[1];
             const codeLines = [];
@@ -1961,13 +1961,15 @@
           }
 
           // ATX Headings (# to ######)
-          const headingMatch = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
-          if (headingMatch) {
+          const headingMatch = line.match(/^\s*(#{1,6})(?:\s+(.*?))?\s*#*\s*$/);
+          if (headingMatch && (/^\s*#{1,6}\s/.test(line) || /^\s*#{1,6}\s*$/.test(line))) {
             const level = headingMatch[1].length;
-            const rawHeading = headingMatch[2];
-            const rendered = parseInline(rawHeading);
-            const id = slugify(rawHeading, usedSlugs);
-            html.push(`<h${level} id="${id}">${rendered}</h${level}>`);
+            const rawHeading = (headingMatch[2] || "").trim();
+            if (rawHeading) {
+              const rendered = parseInline(rawHeading);
+              const id = slugify(rawHeading, usedSlugs);
+              html.push(`<h${level} id="${id}">${rendered}</h${level}>`);
+            }
             i++;
             continue;
           }
@@ -2073,6 +2075,10 @@
             if (lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
               break;
             }
+            paraLines.push(lines[i]);
+            i++;
+          }
+          if (paraLines.length === 0) {
             paraLines.push(lines[i]);
             i++;
           }
