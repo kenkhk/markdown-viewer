@@ -1806,7 +1806,7 @@
       }
 
       function hideToolbar() {
-        if (!hasDocument) return;
+        if (IS_EMBEDDED || !hasDocument) return;
         if (tocDrawer.classList.contains("open") || settingsPopover.classList.contains("open")) return;
         document.body.classList.add("toolbar-hidden");
       }
@@ -2024,7 +2024,7 @@
             i += 2;
             const rows = [];
             while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
-              rows.push(splitTableRow(lines[i]));
+              rows.push({ cells: splitTableRow(lines[i]), line: i });
               i++;
             }
             let tbl = `<div class="table-wrap"${lineAttr(blockStart)}><table><thead><tr>`;
@@ -2034,10 +2034,10 @@
             });
             tbl += "</tr></thead><tbody>";
             rows.forEach(row => {
-              tbl += "<tr>";
+              tbl += `<tr${lineAttr(row.line)}>`;
               headers.forEach((_, idx) => {
                 const align = aligns[idx] ? ` style="text-align:${aligns[idx]}"` : "";
-                tbl += `<td${align}>${parseInline(row[idx] || "")}</td>`;
+                tbl += `<td${align}>${parseInline(row.cells[idx] || "")}</td>`;
               });
               tbl += "</tr>";
             });
@@ -2072,7 +2072,7 @@
                   checkbox = `<input type="checkbox" disabled${checked} />`;
                   body = taskMatch[2];
                 }
-                listItems.push({ indent, type, text: checkbox + parseInline(body) });
+                listItems.push({ indent, type, text: checkbox + parseInline(body), line: i });
                 i++;
               } else if (/^\s{2,}\S/.test(cur) && listItems.length > 0) {
                 // Continuation line for previous list item
@@ -2082,7 +2082,7 @@
                 break;
               }
             }
-            html.push(renderNestedList(listItems, lineAttr(blockStart)));
+            html.push(renderNestedList(listItems, lineAttr(blockStart), lineAttr));
             continue;
           }
 
@@ -2112,7 +2112,7 @@
         return html.join("\n");
       }
 
-      function renderNestedList(items, rootAttr = "") {
+      function renderNestedList(items, rootAttr = "", itemLineAttr = () => "") {
         const stack = [];
         let out = "";
 
@@ -2122,17 +2122,18 @@
             out += `</li></${stack.pop().type}>`;
           }
 
+          const liAttr = itemLineAttr(item.line);
           if (stack.length === 0 || item.indent > stack[stack.length - 1].indent) {
             const attr = stack.length === 0 ? rootAttr : "";
-            out += `<${item.type}${attr}><li>${item.text}`;
+            out += `<${item.type}${attr}><li${liAttr}>${item.text}`;
             stack.push({ indent: item.indent, type: item.type });
           } else {
             // Same level: if switching ul <-> ol, close & reopen
             if (stack[stack.length - 1].type !== item.type) {
-              out += `</li></${stack.pop().type}><${item.type}><li>${item.text}`;
+              out += `</li></${stack.pop().type}><${item.type}><li${liAttr}>${item.text}`;
               stack.push({ indent: item.indent, type: item.type });
             } else {
-              out += `</li><li>${item.text}`;
+              out += `</li><li${liAttr}>${item.text}`;
             }
           }
         }
@@ -2991,6 +2992,11 @@
         return anchors;
       }
 
+      function getAnchorOffset() {
+        if (!toolbar || document.body.classList.contains("toolbar-hidden")) return 12;
+        return Math.max(12, Math.round(toolbar.getBoundingClientRect().bottom) + 12);
+      }
+
       function computeSourceLineFromScroll() {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
         if (window.scrollY <= 2 || maxScroll <= 0) return { line: 0, atBottom: false };
@@ -2999,7 +3005,8 @@
         const anchors = getLineAnchors();
         if (anchors.length === 0) return { line: 0, atBottom: false };
 
-        const probeY = window.scrollY + 68;
+        const anchorOffset = getAnchorOffset();
+        const probeY = window.scrollY + anchorOffset;
         if (probeY <= anchors[0].top) return { line: anchors[0].line, atBottom: false };
 
         for (let idx = 0; idx < anchors.length - 1; idx++) {
@@ -3017,6 +3024,7 @@
       function scrollToSourceLine(targetLine, totalLines = 0) {
         if (!hasDocument) return;
         const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const anchorOffset = getAnchorOffset();
         suppressScrollReportUntil = performance.now() + 200;
 
         if (targetLine <= 0.05 || maxScroll <= 0) {
@@ -3045,7 +3053,7 @@
           const last = anchors[anchors.length - 1];
           const remLines = Math.max(1, (totalLines > 0 ? totalLines - 1 : last.line + 1) - last.line);
           const frac = Math.min(1, Math.max(0, (targetLine - last.line) / remLines));
-          targetTop = last.top + frac * Math.max(0, maxScroll + 68 - last.top);
+          targetTop = last.top + frac * Math.max(0, maxScroll + anchorOffset - last.top);
         } else {
           for (let idx = 0; idx < anchors.length - 1; idx++) {
             const a = anchors[idx];
@@ -3059,7 +3067,7 @@
           }
         }
 
-        const targetY = Math.max(0, Math.min(maxScroll, targetTop - 68));
+        const targetY = Math.max(0, Math.min(maxScroll, targetTop - anchorOffset));
         window.scrollTo({ top: targetY, behavior: "instant" });
         updateProgress();
       }
