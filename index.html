@@ -1892,10 +1892,19 @@
         return out;
       }
 
-      function stripFrontmatter(md) {
-        if (!md.startsWith("---\n") && !md.startsWith("---\r\n")) return md;
+      function stripFrontmatterWithOffset(md) {
+        if (!md.startsWith("---\n") && !md.startsWith("---\r\n")) {
+          return { body: md, lineOffset: 0 };
+        }
         const match = md.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
-        return match ? md.slice(match[0].length) : md;
+        if (!match) return { body: md, lineOffset: 0 };
+        const front = match[0].replace(/\r\n?/g, "\n");
+        const lineOffset = (front.match(/\n/g) || []).length;
+        return { body: md.slice(match[0].length), lineOffset };
+      }
+
+      function stripFrontmatter(md) {
+        return stripFrontmatterWithOffset(md).body;
       }
 
       function slugify(text, usedSlugs) {
@@ -1925,10 +1934,19 @@
         return s.split("|").map(cell => cell.trim());
       }
 
-      function parseMarkdown(rawMd, usedSlugs = new Set()) {
-        const md = stripFrontmatter(rawMd).replace(/\r\n?/g, "\n");
+      function parseMarkdown(rawMd, usedSlugs = new Set(), isTopLevel = true) {
+        let lineOffset = 0;
+        let md;
+        if (isTopLevel) {
+          const stripped = stripFrontmatterWithOffset(rawMd);
+          lineOffset = stripped.lineOffset;
+          md = stripped.body.replace(/\r\n?/g, "\n");
+        } else {
+          md = rawMd.replace(/\r\n?/g, "\n");
+        }
         const lines = md.split("\n");
         const html = [];
+        const lineAttr = idx => (IS_EMBEDDED && isTopLevel) ? ` data-line="${idx + lineOffset}"` : "";
         let i = 0;
 
         while (i < lines.length) {
@@ -1939,6 +1957,8 @@
             i++;
             continue;
           }
+
+          const blockStart = i;
 
           // Fenced code block (```)
           const fenceMatch = line.match(/^\s*```([^\s`]*).*$/);
@@ -1953,10 +1973,10 @@
             if (i < lines.length) i++; // consume closing ```
             const codeText = codeLines.join("\n");
             if (lang && lang.toLowerCase() === "mermaid") {
-              html.push(`<div class="mermaid-wrap no-reftagger" data-mermaid-src="${escapeHtml(codeText)}"><pre class="mermaid-fallback"><code>${escapeHtml(codeText)}</code></pre></div>`);
+              html.push(`<div class="mermaid-wrap no-reftagger"${lineAttr(blockStart)} data-mermaid-src="${escapeHtml(codeText)}"><pre class="mermaid-fallback"><code>${escapeHtml(codeText)}</code></pre></div>`);
             } else {
               const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
-              html.push(`<pre><code${langClass}>${escapeHtml(codeText)}</code></pre>`);
+              html.push(`<pre${lineAttr(blockStart)}><code${langClass}>${escapeHtml(codeText)}</code></pre>`);
             }
             continue;
           }
@@ -1969,7 +1989,7 @@
             if (rawHeading) {
               const rendered = parseInline(rawHeading);
               const id = slugify(rawHeading, usedSlugs);
-              html.push(`<h${level} id="${id}">${rendered}</h${level}>`);
+              html.push(`<h${level} id="${id}"${lineAttr(blockStart)}>${rendered}</h${level}>`);
             }
             i++;
             continue;
@@ -1977,7 +1997,7 @@
 
           // Horizontal rule
           if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
-            html.push("<hr />");
+            html.push(`<hr${lineAttr(blockStart)} />`);
             i++;
             continue;
           }
@@ -1989,7 +2009,7 @@
               bqLines.push(lines[i].replace(/^\s*>\s?/, ""));
               i++;
             }
-            html.push(`<blockquote>${parseMarkdown(bqLines.join("\n"), usedSlugs)}</blockquote>`);
+            html.push(`<blockquote${lineAttr(blockStart)}>${parseMarkdown(bqLines.join("\n"), usedSlugs, false)}</blockquote>`);
             continue;
           }
 
@@ -2007,7 +2027,7 @@
               rows.push(splitTableRow(lines[i]));
               i++;
             }
-            let tbl = '<div class="table-wrap"><table><thead><tr>';
+            let tbl = `<div class="table-wrap"${lineAttr(blockStart)}><table><thead><tr>`;
             headers.forEach((h, idx) => {
               const align = aligns[idx] ? ` style="text-align:${aligns[idx]}"` : "";
               tbl += `<th${align}>${parseInline(h)}</th>`;
@@ -2062,7 +2082,7 @@
                 break;
               }
             }
-            html.push(renderNestedList(listItems));
+            html.push(renderNestedList(listItems, lineAttr(blockStart)));
             continue;
           }
 
@@ -2086,13 +2106,13 @@
           const joined = paraLines
             .map((l, idx) => (idx < paraLines.length - 1 && /  $/.test(l)) ? parseInline(l.trimEnd()) + "<br />" : parseInline(l.trim()))
             .join(" ");
-          html.push(`<p>${joined}</p>`);
+          html.push(`<p${lineAttr(blockStart)}>${joined}</p>`);
         }
 
         return html.join("\n");
       }
 
-      function renderNestedList(items) {
+      function renderNestedList(items, rootAttr = "") {
         const stack = [];
         let out = "";
 
@@ -2103,7 +2123,8 @@
           }
 
           if (stack.length === 0 || item.indent > stack[stack.length - 1].indent) {
-            out += `<${item.type}><li>${item.text}`;
+            const attr = stack.length === 0 ? rootAttr : "";
+            out += `<${item.type}${attr}><li>${item.text}`;
             stack.push({ indent: item.indent, type: item.type });
           } else {
             // Same level: if switching ul <-> ol, close & reopen
@@ -2162,6 +2183,9 @@
             const level = Number(h.tagName.slice(1));
             const wrapper = document.createElement("section");
             wrapper.className = "discussion-block";
+            if (h.hasAttribute("data-line")) {
+              wrapper.setAttribute("data-line", h.getAttribute("data-line"));
+            }
             h.parentNode.insertBefore(wrapper, h);
             wrapper.appendChild(h);
 
@@ -2183,6 +2207,9 @@
           if (firstStrong && firstStrong.tagName === "STRONG" && /^discussion\s+question/i.test(firstStrong.textContent.trim())) {
             const wrapper = document.createElement("div");
             wrapper.className = "discussion-block";
+            if (p.hasAttribute("data-line")) {
+              wrapper.setAttribute("data-line", p.getAttribute("data-line"));
+            }
             p.parentNode.insertBefore(wrapper, p);
             wrapper.appendChild(p);
 
@@ -2478,6 +2505,9 @@
 
         renderMermaidDiagrams(contentEl);
 
+        if (IS_EMBEDDED && preserveScroll) {
+          suppressScrollReportUntil = performance.now() + 200;
+        }
         window.scrollTo({ top: savedScroll, behavior: "instant" });
         updateProgress();
         if (!preserveScroll) showToolbar();
@@ -2935,6 +2965,105 @@
         progressBar.style.width = pct + "%";
       }
 
+      let scrollBridge = null;
+      let scrollSyncEnabled = true;
+      let suppressScrollReportUntil = 0;
+      let previewScrollRaf = 0;
+
+      function getLineAnchors() {
+        const nodes = Array.from(contentEl.querySelectorAll("[data-line]"));
+        const raw = [];
+        for (const el of nodes) {
+          const line = Number(el.getAttribute("data-line"));
+          if (!Number.isFinite(line)) continue;
+          const top = el.getBoundingClientRect().top + window.scrollY;
+          raw.push({ line, top });
+        }
+        raw.sort((a, b) => a.line - b.line);
+        const anchors = [];
+        let lastLine = -1;
+        for (const item of raw) {
+          if (item.line !== lastLine) {
+            anchors.push(item);
+            lastLine = item.line;
+          }
+        }
+        return anchors;
+      }
+
+      function computeSourceLineFromScroll() {
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        if (window.scrollY <= 2 || maxScroll <= 0) return { line: 0, atBottom: false };
+        if (window.scrollY >= maxScroll - 2) return { line: -1, atBottom: true };
+
+        const anchors = getLineAnchors();
+        if (anchors.length === 0) return { line: 0, atBottom: false };
+
+        const probeY = window.scrollY + 68;
+        if (probeY <= anchors[0].top) return { line: anchors[0].line, atBottom: false };
+
+        for (let idx = 0; idx < anchors.length - 1; idx++) {
+          const a = anchors[idx];
+          const b = anchors[idx + 1];
+          if (probeY >= a.top && probeY <= b.top) {
+            const span = b.top - a.top;
+            const frac = span > 1 ? (probeY - a.top) / span : 0;
+            return { line: a.line + frac * (b.line - a.line), atBottom: false };
+          }
+        }
+        return { line: anchors[anchors.length - 1].line, atBottom: false };
+      }
+
+      function scrollToSourceLine(targetLine, totalLines = 0) {
+        if (!hasDocument) return;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        suppressScrollReportUntil = performance.now() + 200;
+
+        if (targetLine <= 0.05 || maxScroll <= 0) {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          updateProgress();
+          return;
+        }
+        if (totalLines > 0 && targetLine >= totalLines - 1) {
+          window.scrollTo({ top: maxScroll, behavior: "instant" });
+          updateProgress();
+          return;
+        }
+
+        const anchors = getLineAnchors();
+        if (anchors.length === 0) {
+          const ratio = totalLines > 1 ? Math.min(1, Math.max(0, targetLine / (totalLines - 1))) : 0;
+          window.scrollTo({ top: ratio * maxScroll, behavior: "instant" });
+          updateProgress();
+          return;
+        }
+
+        let targetTop = anchors[0].top;
+        if (targetLine <= anchors[0].line) {
+          targetTop = anchors[0].top * (anchors[0].line > 0 ? targetLine / anchors[0].line : 0);
+        } else if (targetLine >= anchors[anchors.length - 1].line) {
+          const last = anchors[anchors.length - 1];
+          const remLines = Math.max(1, (totalLines > 0 ? totalLines - 1 : last.line + 1) - last.line);
+          const frac = Math.min(1, Math.max(0, (targetLine - last.line) / remLines));
+          targetTop = last.top + frac * Math.max(0, maxScroll + 68 - last.top);
+        } else {
+          for (let idx = 0; idx < anchors.length - 1; idx++) {
+            const a = anchors[idx];
+            const b = anchors[idx + 1];
+            if (targetLine >= a.line && targetLine <= b.line) {
+              const span = b.line - a.line;
+              const frac = span > 0 ? (targetLine - a.line) / span : 0;
+              targetTop = a.top + frac * (b.top - a.top);
+              break;
+            }
+          }
+        }
+
+        const targetY = Math.max(0, Math.min(maxScroll, targetTop - 68));
+        window.scrollTo({ top: targetY, behavior: "instant" });
+        updateProgress();
+      }
+
       window.addEventListener("scroll", () => {
         updateProgress();
         if (!hasDocument) return;
@@ -2950,6 +3079,16 @@
           showToolbar();
         }
         lastScrollY = currentY;
+
+        if (IS_EMBEDDED && scrollSyncEnabled && scrollBridge && performance.now() >= suppressScrollReportUntil) {
+          if (previewScrollRaf) cancelAnimationFrame(previewScrollRaf);
+          previewScrollRaf = requestAnimationFrame(() => {
+            previewScrollRaf = 0;
+            if (!scrollBridge || !scrollSyncEnabled || performance.now() < suppressScrollReportUntil) return;
+            const pos = computeSourceLineFromScroll();
+            scrollBridge.onPreviewScrolled(pos.line, pos.atBottom);
+          });
+        }
       }, { passive: true });
 
       revealZone.addEventListener("click", showToolbar);
@@ -3147,6 +3286,12 @@
             return renderMermaidDiagrams(contentEl, true);
           }
           return Promise.resolve();
+        },
+        scrollToLine(line, totalLines = 0) {
+          scrollToSourceLine(Number(line) || 0, Number(totalLines) || 0);
+        },
+        setScrollSyncEnabled(enabled) {
+          scrollSyncEnabled = Boolean(enabled);
         }
       };
 
@@ -3160,6 +3305,19 @@
         if (landingTitle) landingTitle.textContent = "Live Preview";
         if (landingDesc) landingDesc.textContent = "Start typing in the editor or open a Markdown file to preview it here.";
         if (prefs.reftagger === "on") initRefTagger();
+
+        if (window.qt && window.qt.webChannelTransport) {
+          const wcScript = document.createElement("script");
+          wcScript.src = "qrc:///qtwebchannel/qwebchannel.js";
+          wcScript.onload = () => {
+            if (typeof window.QWebChannel === "function" && window.qt && window.qt.webChannelTransport) {
+              new window.QWebChannel(window.qt.webChannelTransport, channel => {
+                scrollBridge = channel.objects.scrollBridge || null;
+              });
+            }
+          };
+          document.head.appendChild(wcScript);
+        }
       } else {
         loadMruList().then(list => {
           mruList = list;
